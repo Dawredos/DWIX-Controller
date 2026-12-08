@@ -8,6 +8,9 @@ workflows:
     max_build_duration: 30
     environment:
       java: 17
+      vars:
+        GATEWAY_BASE_URL: "https://dwix-controller.dtechhub-official.workers.dev/v1/"
+        WEBSOCKET_URL: "wss://dwix-controller.dtechhub-official.workers.dev/v1/ws"
       # Kalau variabel kamu dibuat sebagai "group" di Codemagic UI, aktifkan ini
       # dan ganti nama group-nya:
       # groups:
@@ -57,6 +60,9 @@ workflows:
     max_build_duration: 30
     environment:
       java: 17
+      vars:
+        GATEWAY_BASE_URL: "https://dwix-controller.dtechhub-official.workers.dev/v1/"
+        WEBSOCKET_URL: "wss://dwix-controller.dtechhub-official.workers.dev/v1/ws"
       # Upload keystore di Codemagic UI -> Code signing identities -> Android keystores
       # dengan reference name "dwix_keystore" (atau ganti nama di bawah).
       android_signing:
