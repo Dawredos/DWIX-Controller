@@ -11,10 +11,10 @@ workflows:
       vars:
         GATEWAY_BASE_URL: "https://dwix-controller.dtechhub-official.workers.dev/v1/"
         WEBSOCKET_URL: "wss://dwix-controller.dtechhub-official.workers.dev/v1/ws"
-      # Kalau variabel kamu dibuat sebagai "group" di Codemagic UI, aktifkan ini
-      # dan ganti nama group-nya:
-      # groups:
-      #   - dwix_secrets
+      # Group di Codemagic UI (Environment variables) yang berisi GOOGLE_SERVICES_JSON_BASE64.
+      # Nama group harus sama persis dengan yang kamu buat di sana.
+      groups:
+        - dwix_secrets
     cache:
       cache_paths:
         - ~/.gradle/caches
@@ -67,8 +67,8 @@ workflows:
       # dengan reference name "dwix_keystore" (atau ganti nama di bawah).
       android_signing:
         - dwix_keystore
-      # groups:
-      #   - dwix_secrets
+      groups:
+        - dwix_secrets
     cache:
       cache_paths:
         - ~/.gradle/caches
