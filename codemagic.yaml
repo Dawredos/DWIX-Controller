@@ -1,0 +1,113 @@
+# DWIX Remote Controller - build Android di Codemagic (mac_mini_m2, gratis 500 menit/bulan
+# untuk akun personal). Start build manual: Start new build -> pilih branch & workflow.
+
+workflows:
+  android-debug:
+    name: DWIX Remote Controller (Debug & Unit Tests)
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    environment:
+      java: 17
+      # Kalau variabel kamu dibuat sebagai "group" di Codemagic UI, aktifkan ini
+      # dan ganti nama group-nya:
+      # groups:
+      #   - dwix_secrets
+    cache:
+      cache_paths:
+        - ~/.gradle/caches
+        - ~/.gradle/wrapper
+    scripts:
+      - name: Configure local.properties & optional Firebase config
+        script: |
+          {
+            echo "sdk.dir=$ANDROID_SDK_ROOT"
+            [ -n "${GATEWAY_BASE_URL:-}" ] && echo "GATEWAY_BASE_URL=$GATEWAY_BASE_URL"
+            [ -n "${WEBSOCKET_URL:-}" ] && echo "WEBSOCKET_URL=$WEBSOCKET_URL"
+            [ -n "${TURN_URL:-}" ] && echo "TURN_URL=$TURN_URL"
+            [ -n "${TURN_USERNAME:-}" ] && echo "TURN_USERNAME=$TURN_USERNAME"
+            [ -n "${TURN_CREDENTIAL:-}" ] && echo "TURN_CREDENTIAL=$TURN_CREDENTIAL"
+          } > local.properties
+
+          if [ -n "${GOOGLE_SERVICES_JSON_BASE64:-}" ]; then
+            echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > app/google-services.json
+          fi
+
+      - name: Ensure Gradle Wrapper exists
+        script: |
+          if [ ! -f "./gradlew" ]; then
+            curl -fsSL https://services.gradle.org/distributions/gradle-8.9-bin.zip -o /tmp/gradle-8.9.zip
+            unzip -q /tmp/gradle-8.9.zip -d /tmp
+            /tmp/gradle-8.9/bin/gradle wrapper --gradle-version 8.9
+          fi
+          chmod +x gradlew
+
+      - name: Run Unit Tests
+        script: ./gradlew testDebugUnitTest --no-daemon
+
+      - name: Build Debug APK
+        script: ./gradlew assembleDebug --no-daemon
+
+    artifacts:
+      - app/build/outputs/apk/debug/*.apk
+      - app/build/reports/tests/testDebugUnitTest/**
+
+  android-release:
+    name: DWIX Remote Controller (Signed Release)
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    environment:
+      java: 17
+      # Upload keystore di Codemagic UI -> Code signing identities -> Android keystores
+      # dengan reference name "dwix_keystore" (atau ganti nama di bawah).
+      android_signing:
+        - dwix_keystore
+      # groups:
+      #   - dwix_secrets
+    cache:
+      cache_paths:
+        - ~/.gradle/caches
+        - ~/.gradle/wrapper
+    scripts:
+      - name: Validate release configuration
+        script: |
+          [ -n "${CM_KEYSTORE_PATH:-}" ] || { echo "Keystore dwix_keystore belum terpasang"; exit 1; }
+          [ -n "${GATEWAY_BASE_URL:-}" ] && [ -n "${WEBSOCKET_URL:-}" ] || { echo "GATEWAY_BASE_URL / WEBSOCKET_URL belum diisi"; exit 1; }
+          [ -n "${GOOGLE_SERVICES_JSON_BASE64:-}" ] || { echo "GOOGLE_SERVICES_JSON_BASE64 belum diisi"; exit 1; }
+
+      - name: Configure local.properties, signing.properties & Firebase config
+        script: |
+          {
+            echo "sdk.dir=$ANDROID_SDK_ROOT"
+            echo "GATEWAY_BASE_URL=$GATEWAY_BASE_URL"
+            echo "WEBSOCKET_URL=$WEBSOCKET_URL"
+            [ -n "${TURN_URL:-}" ] && echo "TURN_URL=$TURN_URL"
+            [ -n "${TURN_USERNAME:-}" ] && echo "TURN_USERNAME=$TURN_USERNAME"
+            [ -n "${TURN_CREDENTIAL:-}" ] && echo "TURN_CREDENTIAL=$TURN_CREDENTIAL"
+          } > local.properties
+
+          echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > app/google-services.json
+
+          {
+            echo "storeFile=$CM_KEYSTORE_PATH"
+            echo "storePassword=$CM_KEYSTORE_PASSWORD"
+            echo "keyAlias=$CM_KEY_ALIAS"
+            echo "keyPassword=$CM_KEY_PASSWORD"
+          } > signing.properties
+
+      - name: Ensure Gradle Wrapper exists
+        script: |
+          if [ ! -f "./gradlew" ]; then
+            curl -fsSL https://services.gradle.org/distributions/gradle-8.9-bin.zip -o /tmp/gradle-8.9.zip
+            unzip -q /tmp/gradle-8.9.zip -d /tmp
+            /tmp/gradle-8.9/bin/gradle wrapper --gradle-version 8.9
+          fi
+          chmod +x gradlew
+
+      # Unit test sudah jalan di workflow debug, jadi tidak diulang di sini (hemat menit gratis).
+      - name: Build Release APK & AAB
+        script: ./gradlew assembleRelease bundleRelease --no-daemon
+
+    artifacts:
+      - app/build/outputs/apk/release/*.apk
+      - app/build/outputs/bundle/release/*.aab
+      - app/build/outputs/mapping/release/mapping.txt

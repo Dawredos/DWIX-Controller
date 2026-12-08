@@ -1,0 +1,17 @@
+*.iml
+.gradle/
+/local.properties
+/.idea/
+.DS_Store
+/build/
+*/build/
+/captures/
+.externalNativeBuild/
+.cxx/
+app/google-services.json
+*.jks
+*.keystore
+signing.properties
+gateway/node_modules/
+gateway/.wrangler/
+gateway/.dev.vars

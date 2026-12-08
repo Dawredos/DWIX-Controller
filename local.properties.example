@@ -1,0 +1,14 @@
+# Salin menjadi local.properties (JANGAN di-commit)
+# sdk.dir diisi otomatis oleh Android Studio. Kalau manual (Windows):
+# sdk.dir=C\:\\Users\\NAMA_KAMU\\AppData\\Local\\Android\\Sdk
+
+# Isi setelah `npx wrangler deploy` di folder gateway/ (lihat gateway/README.md).
+# Ganti dwix-gateway dan SUBDOMAIN dengan yang tampil di output deploy.
+# Wajib diakhiri "/" pada GATEWAY_BASE_URL.
+GATEWAY_BASE_URL=https://dwix-gateway.SUBDOMAIN.workers.dev/v1/
+WEBSOCKET_URL=wss://dwix-gateway.SUBDOMAIN.workers.dev/v1/ws
+
+# Opsional: TURN statis. Kalau pakai TURN dari gateway (secret di Worker), kosongkan saja.
+# TURN_URL=turn:global.relay.metered.ca:80
+# TURN_USERNAME=
+# TURN_CREDENTIAL=

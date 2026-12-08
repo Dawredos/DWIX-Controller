@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">DWIX Remote Controller</string>
+    <string name="brand_name">Dwix Labs</string>
+    <string name="channel_status_name">Device Status Updates</string>
+    <string name="channel_status_desc">Silent status updates for paired DWIX Remote Agent devices</string>
+    <string name="channel_alerts_name">Device Attention Alerts</string>
+    <string name="channel_alerts_desc">Important security, pairing, or battery alerts from paired devices</string>
+</resources>
