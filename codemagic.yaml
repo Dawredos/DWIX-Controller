@@ -13,8 +13,8 @@ workflows:
         WEBSOCKET_URL: "wss://dwix-gateway.dtechhub-official.workers.dev/v1/ws"
         # TURN (ExpressTURN) - ganti dengan nilai dari dashboard ExpressTURN
         TURN_URL: "free.expressturn.com:3478"
-        TURN_USERNAME: "000000002112204955"
-        TURN_CREDENTIAL: "uYFqy+bSMfK6lncJm7qN0poy8V4="
+        TURN_USERNAME: "000000002112172161"
+        TURN_CREDENTIAL: "+HYg0qn3NyFipx8PiJlLmRkKw1c="
     cache:
       cache_paths:
         - ~/.gradle/caches
@@ -61,14 +61,15 @@ workflows:
     environment:
       java: 17
       vars:
-        GATEWAY_BASE_URL: "https://dwix-controller.dtechhub-official.workers.dev/v1/"
-        WEBSOCKET_URL: "wss://dwix-controller.dtechhub-official.workers.dev/v1/ws"
+        GATEWAY_BASE_URL: "https://dwix-gateway.dtechhub-official.workers.dev/v1/"
+        WEBSOCKET_URL: "wss://dwix-gateway.dtechhub-official.workers.dev/v1/ws"
+        TURN_URL: "free.expressturn.com:3478"
+        TURN_USERNAME: "000000002112172161"
+        TURN_CREDENTIAL: "+HYg0qn3NyFipx8PiJlLmRkKw1c="
       # Upload keystore di Codemagic UI -> Code signing identities -> Android keystores
       # dengan reference name "dwix_keystore" (atau ganti nama di bawah).
       android_signing:
         - dwix_keystore
-      groups:
-        - dwix_secrets
     cache:
       cache_paths:
         - ~/.gradle/caches
@@ -78,7 +79,7 @@ workflows:
         script: |
           [ -n "${CM_KEYSTORE_PATH:-}" ] || { echo "Keystore dwix_keystore belum terpasang"; exit 1; }
           [ -n "${GATEWAY_BASE_URL:-}" ] && [ -n "${WEBSOCKET_URL:-}" ] || { echo "GATEWAY_BASE_URL / WEBSOCKET_URL belum diisi"; exit 1; }
-          [ -n "${GOOGLE_SERVICES_JSON_BASE64:-}" ] || { echo "GOOGLE_SERVICES_JSON_BASE64 belum diisi"; exit 1; }
+          [ -n "${GOOGLE_SERVICES_JSON_BASE64:-}" ] || [ -f app/google-services.json ] || { echo "google-services.json belum ada"; exit 1; }
 
       - name: Configure local.properties, signing.properties & Firebase config
         script: |
@@ -91,7 +92,9 @@ workflows:
             [ -n "${TURN_CREDENTIAL:-}" ] && echo "TURN_CREDENTIAL=$TURN_CREDENTIAL"
           } > local.properties
 
-          echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > app/google-services.json
+          if [ -n "${GOOGLE_SERVICES_JSON_BASE64:-}" ]; then
+            echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > app/google-services.json
+          fi
 
           {
             echo "storeFile=$CM_KEYSTORE_PATH"
