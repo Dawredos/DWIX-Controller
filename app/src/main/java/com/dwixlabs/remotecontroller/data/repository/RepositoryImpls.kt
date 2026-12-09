@@ -461,8 +461,9 @@ class CommandRepositoryImpl @Inject constructor(
                     } else {
                         status = CommandStatus.FAILED
                         errorCode = "HTTP_${response.code()}"
-                        errorMessage = "Gateway rejected command (${response.code()})."
-                        summary = errorMessage
+                        val rejectedMessage = "Gateway rejected command (${response.code()})."
+                        errorMessage = rejectedMessage
+                        summary = rejectedMessage
                     }
                 }
                 .onFailure { err ->
