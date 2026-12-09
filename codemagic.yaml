@@ -11,10 +11,10 @@ workflows:
       vars:
         GATEWAY_BASE_URL: "https://dwix-controller.dtechhub-official.workers.dev/v1/"
         WEBSOCKET_URL: "wss://dwix-controller.dtechhub-official.workers.dev/v1/ws"
-      # Group di Codemagic UI (Environment variables) yang berisi GOOGLE_SERVICES_JSON_BASE64.
-      # Nama group harus sama persis dengan yang kamu buat di sana.
-      groups:
-        - dwix_secrets
+        # TURN (ExpressTURN) - ganti dengan nilai dari dashboard ExpressTURN
+        TURN_URL: "free.expressturn.com:3478"
+        TURN_USERNAME: "000000002112204955"
+        TURN_CREDENTIAL: "uYFqy+bSMfK6lncJm7qN0poy8V4="
     cache:
       cache_paths:
         - ~/.gradle/caches
