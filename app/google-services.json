@@ -1,0 +1,30 @@
+{
+  "project_info": {
+    "project_number": "224183858797",
+    "firebase_url": "https://dwix-controller-default-rtdb.asia-southeast1.firebasedatabase.app",
+    "project_id": "dwix-controller",
+    "storage_bucket": "dwix-controller.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:224183858797:android:dad212d37324533c183164",
+        "android_client_info": {
+          "package_name": "com.dwixlabs.remotecontroller"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAENtaCkZA-vRc68gOiEAX2kpY2g-hAy7Q"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
