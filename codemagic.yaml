@@ -9,8 +9,8 @@ workflows:
     environment:
       java: 17
       vars:
-        GATEWAY_BASE_URL: "https://dwix-controller.dtechhub-official.workers.dev/v1/"
-        WEBSOCKET_URL: "wss://dwix-controller.dtechhub-official.workers.dev/v1/ws"
+        GATEWAY_BASE_URL: "https://dwix-gateway.dtechhub-official.workers.dev/v1/"
+        WEBSOCKET_URL: "wss://dwix-gateway.dtechhub-official.workers.dev/v1/ws"
         # TURN (ExpressTURN) - ganti dengan nilai dari dashboard ExpressTURN
         TURN_URL: "free.expressturn.com:3478"
         TURN_USERNAME: "000000002112204955"
