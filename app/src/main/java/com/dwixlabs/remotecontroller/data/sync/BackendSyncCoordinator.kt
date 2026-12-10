@@ -86,7 +86,7 @@ class BackendSyncCoordinator @Inject constructor(
 
         // Saat relay putus, status online lama tidak bisa dipercaya.
         scope.launch {
-            webSocketClient.connectionState.distinctUntilChanged().collect { state ->
+            webSocketClient.connectionState.collect { state ->
                 if (state == WebSocketConnectionState.DISCONNECTED ||
                     state == WebSocketConnectionState.RECONNECTING ||
                     state == WebSocketConnectionState.UNCONFIGURED
@@ -95,7 +95,7 @@ class BackendSyncCoordinator @Inject constructor(
                 }
             }
         }
-
+        
         scope.launch {
             webSocketClient.incomingFrames.collect { frame ->
                 runCatching {
