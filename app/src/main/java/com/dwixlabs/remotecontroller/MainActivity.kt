@@ -1,7 +1,6 @@
 package com.dwixlabs.remotecontroller
 
 import android.Manifest
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -10,12 +9,10 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -29,9 +26,6 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -47,14 +41,9 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.dwixlabs.remotecontroller.core.designsystem.theme.DwixTheme
-import com.dwixlabs.remotecontroller.core.network.protocol.PairingDeepLink
-import com.dwixlabs.remotecontroller.domain.model.AuthState
-import com.dwixlabs.remotecontroller.domain.repository.AuthRepository
 import com.dwixlabs.remotecontroller.domain.repository.PreferencesRepository
 import com.dwixlabs.remotecontroller.ui.activity.ActivityScreen
 import com.dwixlabs.remotecontroller.ui.activity.ActivityViewModel
-import com.dwixlabs.remotecontroller.ui.auth.AuthScreen
-import com.dwixlabs.remotecontroller.ui.auth.AuthViewModel
 import com.dwixlabs.remotecontroller.ui.dashboard.DashboardScreen
 import com.dwixlabs.remotecontroller.ui.dashboard.DashboardViewModel
 import com.dwixlabs.remotecontroller.ui.devicedetail.DeviceDetailScreen
@@ -74,70 +63,30 @@ import javax.inject.Inject
 class MainActivity : ComponentActivity() {
 
     @Inject
-    lateinit var authRepository: AuthRepository
-
-    @Inject
     lateinit var preferencesRepository: PreferencesRepository
-
-    // Kode dari link dwix://pair yang menunggu diproses setelah pengguna login.
-    private var pendingPairingCode by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        if (savedInstanceState == null) {
-            pendingPairingCode = PairingDeepLink.extractCode(intent?.dataString)
-        }
         setContent {
             val prefs by preferencesRepository.preferences.collectAsStateWithLifecycle(
                 initialValue = com.dwixlabs.remotecontroller.domain.model.UserPreferences(),
             )
-            val authState by authRepository.authState.collectAsStateWithLifecycle(
-                initialValue = AuthState.Loading,
-            )
-
+            // Tanpa login dan tanpa pairing manual: langsung masuk ke aplikasi.
             DwixTheme(themePreference = prefs.themePreference) {
-                when (authState) {
-                    AuthState.Loading -> {
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            CircularProgressIndicator()
-                        }
-                    }
-                    AuthState.SignedOut -> {
-                        val authViewModel: AuthViewModel = hiltViewModel()
-                        AuthScreen(viewModel = authViewModel)
-                    }
-                    is AuthState.Authenticated -> {
-                        DwixControllerShell(
-                            pairingCode = pendingPairingCode,
-                            onPairingCodeConsumed = { pendingPairingCode = null },
-                        )
-                    }
-                }
+                DwixControllerShell()
             }
         }
-    }
-
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        setIntent(intent)
-        PairingDeepLink.extractCode(intent.dataString)?.let { pendingPairingCode = it }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DwixControllerShell(
-    pairingCode: String?,
-    onPairingCodeConsumed: () -> Unit,
-) {
+private fun DwixControllerShell() {
     val navController = rememberNavController()
     val context = LocalContext.current
 
-    // Android 13+ butuh izin runtime agar notifikasi dari FCM bisa tampil.
+    // Android 13+ butuh izin runtime agar notifikasi lokal bisa tampil.
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { /* Aplikasi tetap berjalan tanpa izin ini; hasilnya tidak perlu ditangani. */ }
@@ -147,19 +96,6 @@ private fun DwixControllerShell(
             PackageManager.PERMISSION_GRANTED
         ) {
             notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
-    }
-
-    // Link dwix://pair membuka tab Devices dengan kode terisi.
-    LaunchedEffect(pairingCode) {
-        if (pairingCode != null) {
-            navController.navigate(MainDestination.DEVICES.route) {
-                popUpTo(navController.graph.findStartDestination().id) {
-                    saveState = true
-                }
-                launchSingleTop = true
-                restoreState = true
-            }
         }
     }
 
@@ -266,8 +202,6 @@ private fun DwixControllerShell(
                             onOpenDeviceDetail = { deviceId ->
                                 navController.navigate(DwixRoutes.deviceDetail(deviceId))
                             },
-                            initialPairingCode = pairingCode,
-                            onInitialPairingCodeConsumed = onPairingCodeConsumed,
                         )
                     }
                     composable(MainDestination.NOTIFICATIONS.route) {

@@ -1,6 +1,7 @@
 package com.dwixlabs.remotecontroller.core.network
 
-import com.dwixlabs.remotecontroller.BuildConfig
+import com.dwixlabs.remotecontroller.core.network.protocol.RelayConfig
+import com.dwixlabs.remotecontroller.core.network.protocol.RelayProtocol
 import com.dwixlabs.remotecontroller.core.network.protocol.ProtocolConstants
 import com.dwixlabs.remotecontroller.core.network.protocol.WebSocketFrameDto
 import com.dwixlabs.remotecontroller.domain.model.MonitoringMode
@@ -25,6 +26,7 @@ import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import java.util.UUID
+import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.min
@@ -56,40 +58,39 @@ object WebSocketReconnectionPolicy {
 @Singleton
 class DwixWebSocketClient @Inject constructor(
     private val okHttpClient: OkHttpClient,
-    private val authTokenProvider: AuthTokenProvider,
     private val json: Json,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val _connectionState = MutableStateFlow(
-        if (isGatewayConfigured()) WebSocketConnectionState.DISCONNECTED else WebSocketConnectionState.UNCONFIGURED,
+        if (isConfigured()) WebSocketConnectionState.DISCONNECTED else WebSocketConnectionState.UNCONFIGURED,
     )
     val connectionState: StateFlow<WebSocketConnectionState> = _connectionState.asStateFlow()
 
-    private val _incomingFrames = MutableSharedFlow<WebSocketFrameDto>(extraBufferCapacity = 64)
+    private val _incomingFrames = MutableSharedFlow<WebSocketFrameDto>(extraBufferCapacity = 128)
     val incomingFrames: SharedFlow<WebSocketFrameDto> = _incomingFrames.asSharedFlow()
 
-    private var activeSocket: WebSocket? = null
+    /** Pesan singkat bila relay menolak (mis. PAIR_SECRET beda dengan Camera). */
+    private val _lastError = MutableStateFlow<String?>(null)
+    val lastError: StateFlow<String?> = _lastError.asStateFlow()
+
+    @Volatile private var activeSocket: WebSocket? = null
     private var reconnectJob: Job? = null
-    private var keepaliveJob: Job? = null
     private var currentMode: MonitoringMode = MonitoringMode.BALANCED
     private var shouldStayConnected: Boolean = false
     private var reconnectAttempt: Int = 0
+    private var generation: Int = 0
 
-    fun isGatewayConfigured(): Boolean {
-        val url = BuildConfig.WEBSOCKET_URL
-        return url.startsWith("wss://") && !url.contains(".invalid")
-    }
+    fun isConfigured(): Boolean = RelayConfig.isConfigured
 
+    /** Mode baru berlaku pada koneksi berikutnya (ping protokol OkHttp dipasang saat socket dibuat). */
     fun updateMonitoringMode(mode: MonitoringMode) {
         currentMode = mode
-        if (_connectionState.value == WebSocketConnectionState.CONNECTED) {
-            restartKeepalive()
-        }
     }
 
+    @Synchronized
     fun connect() {
-        if (!isGatewayConfigured() || !authTokenProvider.isFirebaseReady) {
+        if (!isConfigured()) {
             _connectionState.value = WebSocketConnectionState.UNCONFIGURED
             return
         }
@@ -99,17 +100,20 @@ class DwixWebSocketClient @Inject constructor(
         ) {
             return
         }
+        reconnectJob?.cancel()
         openSocket()
     }
 
+    @Synchronized
     fun disconnect() {
         shouldStayConnected = false
         reconnectJob?.cancel()
-        keepaliveJob?.cancel()
-        activeSocket?.close(1000, "Client disconnected")
+        generation++
+        val socket = activeSocket
         activeSocket = null
+        runCatching { socket?.close(1000, "Client disconnected") }
         reconnectAttempt = 0
-        _connectionState.value = if (isGatewayConfigured()) {
+        _connectionState.value = if (isConfigured()) {
             WebSocketConnectionState.DISCONNECTED
         } else {
             WebSocketConnectionState.UNCONFIGURED
@@ -129,22 +133,38 @@ class DwixWebSocketClient @Inject constructor(
     }
 
     private fun openSocket() {
-        _connectionState.value = WebSocketConnectionState.CONNECTING
+        runCatching { activeSocket?.cancel() }
+        activeSocket = null
+        _connectionState.value = if (reconnectAttempt == 0) {
+            WebSocketConnectionState.CONNECTING
+        } else {
+            WebSocketConnectionState.RECONNECTING
+        }
         val request = Request.Builder()
-            .url(BuildConfig.WEBSOCKET_URL)
+            .url(RelayProtocol.roomWebSocketUrl(RelayConfig.relayUrl, RelayConfig.secret))
+            .header("Authorization", "Bearer ${RelayConfig.secret}")
+            .header("X-Dwix-Role", "controller")
             .build()
 
-        activeSocket = okHttpClient.newWebSocket(
+        // Ping protokol OkHttp menggantikan frame PING JSON; readTimeout 0 wajib untuk WebSocket panjang.
+        val client = okHttpClient.newBuilder()
+            .readTimeout(0, TimeUnit.MILLISECONDS)
+            .pingInterval(WebSocketReconnectionPolicy.keepaliveIntervalMillis(currentMode), TimeUnit.MILLISECONDS)
+            .build()
+
+        val gen = ++generation
+        activeSocket = client.newWebSocket(
             request,
             object : WebSocketListener() {
                 override fun onOpen(webSocket: WebSocket, response: Response) {
+                    if (gen != generation) return
                     reconnectAttempt = 0
+                    _lastError.value = null
                     _connectionState.value = WebSocketConnectionState.CONNECTED
-                    sendFrame("AUTH_HELLO", """{"protocolVersion":"${ProtocolConstants.PROTOCOL_VERSION}"}""")
-                    restartKeepalive()
                 }
 
                 override fun onMessage(webSocket: WebSocket, text: String) {
+                    if (gen != generation) return
                     runCatching { json.decodeFromString<WebSocketFrameDto>(text) }
                         .onSuccess { frame -> _incomingFrames.tryEmit(frame) }
                 }
@@ -154,19 +174,35 @@ class DwixWebSocketClient @Inject constructor(
                 }
 
                 override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-                    handleDisconnect()
+                    handleDisconnect(gen, code, null)
                 }
 
                 override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                    handleDisconnect()
+                    handleDisconnect(gen, response?.code ?: 0, t.message)
                 }
             },
         )
     }
 
-    private fun handleDisconnect() {
-        keepaliveJob?.cancel()
+    @Synchronized
+    private fun handleDisconnect(gen: Int, code: Int, error: String?) {
+        if (gen != generation) return // callback socket lama
         activeSocket = null
+        if (code == 401 || code == 403) {
+            // Secret salah: mencoba ulang tidak ada gunanya.
+            _lastError.value = "Relay menolak (HTTP $code). Pastikan PAIR_SECRET sama dengan DWIX Camera."
+            shouldStayConnected = false
+            _connectionState.value = WebSocketConnectionState.DISCONNECTED
+            return
+        }
+        if (code == 4000) {
+            // Digantikan koneksi lain dari Controller yang sama; jangan berebut.
+            _lastError.value = "Koneksi diganti oleh Controller lain di ruang yang sama."
+            shouldStayConnected = false
+            _connectionState.value = WebSocketConnectionState.DISCONNECTED
+            return
+        }
+        if (error != null) _lastError.value = error
         if (!shouldStayConnected) {
             _connectionState.value = WebSocketConnectionState.DISCONNECTED
             return
@@ -178,17 +214,9 @@ class DwixWebSocketClient @Inject constructor(
             reconnectAttempt++
             delay(waitMs)
             if (shouldStayConnected && isActive) {
-                openSocket()
-            }
-        }
-    }
-
-    private fun restartKeepalive() {
-        keepaliveJob?.cancel()
-        keepaliveJob = scope.launch {
-            while (isActive && _connectionState.value == WebSocketConnectionState.CONNECTED) {
-                delay(WebSocketReconnectionPolicy.keepaliveIntervalMillis(currentMode))
-                sendFrame("PING", "{}")
+                synchronized(this@DwixWebSocketClient) {
+                    if (activeSocket == null) openSocket()
+                }
             }
         }
     }

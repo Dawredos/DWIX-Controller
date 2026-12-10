@@ -1,4 +1,5 @@
 import java.util.Properties
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.android.application)
@@ -7,10 +8,6 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt.android)
-}
-
-if (file("google-services.json").exists()) {
-    apply(plugin = libs.plugins.google.services.get().pluginId)
 }
 
 val localProps = Properties().apply {
@@ -30,9 +27,11 @@ val signingProps = Properties().apply {
 // Codemagic menyediakan BUILD_NUMBER yang naik tiap build; dipakai agar versionCode selalu bertambah.
 val ciBuildNumber = System.getenv("BUILD_NUMBER")?.toIntOrNull()
 
-val hasGoogleServices = file("google-services.json").exists()
-val gatewayBaseUrl = localProps.getProperty("GATEWAY_BASE_URL") ?: "https://api.dwixlabs.invalid/v1/"
-val webSocketUrl = localProps.getProperty("WEBSOCKET_URL") ?: "wss://api.dwixlabs.invalid/v1/ws"
+// Pairing bawaan: RELAY_URL dan PAIR_SECRET harus SAMA persis dengan yang dipakai DWIX Camera.
+// Environment variable (CI) didahulukan, lalu local.properties.
+fun cfg(name: String): String = System.getenv(name)?.takeIf { it.isNotBlank() } ?: localProps.getProperty(name) ?: ""
+val relayUrl = cfg("RELAY_URL")
+val pairSecret = cfg("PAIR_SECRET")
 val turnUrl = localProps.getProperty("TURN_URL") ?: ""
 val turnUsername = localProps.getProperty("TURN_USERNAME") ?: ""
 val turnCredential = localProps.getProperty("TURN_CREDENTIAL") ?: ""
@@ -46,17 +45,21 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = ciBuildNumber ?: 3
-        versionName = "1.0.0-phase7"
+        versionName = "2.0.0-lite"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        buildConfigField("boolean", "FIREBASE_CONFIGURED", hasGoogleServices.toString())
-        buildConfigField("String", "GATEWAY_BASE_URL", "\"$gatewayBaseUrl\"")
-        buildConfigField("String", "WEBSOCKET_URL", "\"$webSocketUrl\"")
+        buildConfigField("String", "RELAY_URL", "\"$relayUrl\"")
+        buildConfigField("String", "PAIR_SECRET", "\"$pairSecret\"")
         buildConfigField("String", "TURN_URL", "\"$turnUrl\"")
         buildConfigField("String", "TURN_USERNAME", "\"$turnUsername\"")
         buildConfigField("String", "TURN_CREDENTIAL", "\"$turnCredential\"")
         buildConfigField("String", "PROTOCOL_VERSION", "\"1.0.0\"")
+
+        // Hanya ABI HP modern; membuang x86 memangkas ukuran APK (WebRTC native paling besar).
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+        }
     }
 
     signingConfigs {
@@ -90,10 +93,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
-    }
-
     buildFeatures {
         compose = true
         buildConfig = true
@@ -103,6 +102,12 @@ android {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_17)
     }
 }
 
@@ -141,15 +146,7 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
 
-    implementation(libs.retrofit.core)
-    implementation(libs.retrofit.kotlinx.serialization)
     implementation(libs.okhttp.core)
-    implementation(libs.okhttp.logging)
-
-    implementation(platform(libs.firebase.bom))
-    implementation(libs.firebase.auth.ktx)
-    implementation(libs.firebase.firestore.ktx)
-    implementation(libs.firebase.messaging.ktx)
 
     implementation(libs.maplibre.android)
     implementation(libs.stream.webrtc)

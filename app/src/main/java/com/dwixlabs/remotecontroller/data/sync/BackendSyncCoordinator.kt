@@ -2,50 +2,51 @@ package com.dwixlabs.remotecontroller.data.sync
 
 import com.dwixlabs.remotecontroller.core.database.CommandDao
 import com.dwixlabs.remotecontroller.core.database.CommandEntity
+import com.dwixlabs.remotecontroller.core.database.ConnectionHistoryEntity
 import com.dwixlabs.remotecontroller.core.database.DeviceDao
+import com.dwixlabs.remotecontroller.core.database.DeviceEntity
 import com.dwixlabs.remotecontroller.core.database.DeviceNotificationEntity
 import com.dwixlabs.remotecontroller.core.database.LocationDao
 import com.dwixlabs.remotecontroller.core.database.LocationPointEntity
 import com.dwixlabs.remotecontroller.core.database.NotificationDao
 import com.dwixlabs.remotecontroller.core.network.DwixWebSocketClient
+import com.dwixlabs.remotecontroller.core.network.WebSocketConnectionState
 import com.dwixlabs.remotecontroller.core.network.protocol.CommandStatusEnvelopeDto
+import com.dwixlabs.remotecontroller.core.network.protocol.DeviceHelloDto
 import com.dwixlabs.remotecontroller.core.network.protocol.DeviceStatusSyncDto
 import com.dwixlabs.remotecontroller.core.network.protocol.LocationUpdateDto
 import com.dwixlabs.remotecontroller.core.network.protocol.NotificationSyncDto
-import com.dwixlabs.remotecontroller.data.remote.FirestoreRemoteDataSource
-import com.dwixlabs.remotecontroller.domain.model.AuthState
+import com.dwixlabs.remotecontroller.core.network.protocol.PeerPresenceDto
+import com.dwixlabs.remotecontroller.domain.model.AuthorizationState
 import com.dwixlabs.remotecontroller.domain.model.ChargingState
+import com.dwixlabs.remotecontroller.domain.model.ConnectionEventType
+import com.dwixlabs.remotecontroller.domain.model.LocalOperator
+import com.dwixlabs.remotecontroller.domain.model.NetworkConnectivity
 import com.dwixlabs.remotecontroller.domain.model.WebRtcSessionStatus
-import com.dwixlabs.remotecontroller.domain.repository.AuthRepository
 import com.dwixlabs.remotecontroller.domain.repository.PreferencesRepository
 import com.dwixlabs.remotecontroller.domain.repository.RemoteSessionRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
+import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Event-driven sync bridge connecting WebSocket frames & Firestore listeners to local Room DAOs.
- * Respects Doze Mode: disconnects WebSocket when backgrounded unless a WebRTC session is active,
- * avoids background polling, and reconnects on foreground or network restoration.
+ * Jembatan frame relay -> Room. Daftar perangkat dibangun dari AGENT_HELLO (tanpa pairing manual).
+ * Hemat baterai: WebSocket hanya hidup saat aplikasi di layar atau sesi media berjalan.
  */
-@OptIn(ExperimentalCoroutinesApi::class)
 @Singleton
 class BackendSyncCoordinator @Inject constructor(
-    private val authRepository: AuthRepository,
     private val preferencesRepository: PreferencesRepository,
     private val remoteSessionRepository: RemoteSessionRepository,
     private val webSocketClient: DwixWebSocketClient,
-    private val firestoreRemoteDataSource: FirestoreRemoteDataSource,
     private val deviceDao: DeviceDao,
     private val commandDao: CommandDao,
     private val notificationDao: NotificationDao,
@@ -68,15 +69,13 @@ class BackendSyncCoordinator @Inject constructor(
 
         scope.launch {
             combine(
-                authRepository.authState,
                 isForeground,
                 remoteSessionRepository.sessionState,
-            ) { auth, foreground, mediaSession ->
-                val isAuthenticatedRemote = auth is AuthState.Authenticated && !auth.account.isLocalSessionOnly
+            ) { foreground, mediaSession ->
                 val hasActiveMedia = mediaSession.status == WebRtcSessionStatus.CONNECTED ||
                     mediaSession.status == WebRtcSessionStatus.NEGOTIATING
-                isAuthenticatedRemote && (foreground || hasActiveMedia)
-            }.collectLatest { shouldConnect ->
+                foreground || hasActiveMedia
+            }.distinctUntilChanged().collectLatest { shouldConnect ->
                 if (shouldConnect) {
                     webSocketClient.connect()
                 } else {
@@ -85,29 +84,34 @@ class BackendSyncCoordinator @Inject constructor(
             }
         }
 
+        // Saat relay putus, status online lama tidak bisa dipercaya.
         scope.launch {
-            authRepository.authState.flatMapLatest { auth ->
-                if (auth is AuthState.Authenticated && !auth.account.isLocalSessionOnly) {
-                    firestoreRemoteDataSource.observeDevices(auth.account.uid)
-                } else {
-                    flowOf(emptyList())
+            webSocketClient.connectionState.distinctUntilChanged().collect { state ->
+                if (state == WebSocketConnectionState.DISCONNECTED ||
+                    state == WebSocketConnectionState.RECONNECTING ||
+                    state == WebSocketConnectionState.UNCONFIGURED
+                ) {
+                    deviceDao.markAllOffline()
                 }
-            }.collectLatest { remoteDevices ->
-                remoteDevices.forEach { deviceDao.upsertDevice(it) }
-                commandDao.markExpiredCommands(System.currentTimeMillis())
             }
         }
 
         scope.launch {
             webSocketClient.incomingFrames.collect { frame ->
-                when (frame.eventType) {
-                    "DEVICE_STATUS_UPDATE" -> handleStatusUpdate(frame.payloadJson)
-                    "COMMAND_STATUS_UPDATE" -> handleCommandStatusUpdate(frame.payloadJson)
-                    "NOTIFICATION_SYNC" -> handleNotificationSync(frame.payloadJson)
-                    "LOCATION_UPDATE" -> handleLocationUpdate(frame.payloadJson)
+                runCatching {
+                    when (frame.eventType) {
+                        "AGENT_HELLO" -> handleHello(frame.payloadJson)
+                        "PEER_PRESENCE" -> handlePresence(frame.payloadJson)
+                        "DEVICE_STATUS_UPDATE" -> handleStatusUpdate(frame.payloadJson)
+                        "COMMAND_STATUS_UPDATE" -> handleCommandStatusUpdate(frame.payloadJson)
+                        "NOTIFICATION_SYNC" -> handleNotificationSync(frame.payloadJson)
+                        "LOCATION_UPDATE" -> handleLocationUpdate(frame.payloadJson)
+                    }
                 }
             }
         }
+
+        scope.launch { commandDao.markExpiredCommands(System.currentTimeMillis()) }
     }
 
     fun onAppForegrounded() {
@@ -130,6 +134,81 @@ class BackendSyncCoordinator @Inject constructor(
     fun onNetworkRestored() {
         if (isForeground.value) {
             webSocketClient.connect()
+        }
+    }
+
+    private suspend fun handleHello(payloadJson: String) {
+        val dto = json.decodeFromString<DeviceHelloDto>(payloadJson)
+        if (dto.deviceId.isBlank()) return
+        val now = System.currentTimeMillis()
+        val existing = deviceDao.getDevice(dto.deviceId)
+        val isNew = existing == null
+        // Nama buatan pengguna dipertahankan; nama dari kamera dipakai hanya untuk perangkat baru.
+        val name = existing?.customName?.takeIf { it.isNotBlank() } ?: dto.deviceName.ifBlank { dto.model }
+        deviceDao.upsertDevice(
+            DeviceEntity(
+                deviceId = dto.deviceId,
+                ownerUid = LocalOperator.UID,
+                customName = name,
+                manufacturer = dto.manufacturer,
+                model = dto.model,
+                androidVersion = dto.androidVersion,
+                sdkInt = dto.sdkInt,
+                agentAppVersion = dto.agentAppVersion,
+                protocolVersion = dto.protocolVersion,
+                // Perangkat yang diblokir tetap diblokir walau kamera tersambung lagi.
+                authorizationState = existing?.authorizationState ?: AuthorizationState.AUTHORIZED.name,
+                formFactor = existing?.formFactor ?: "PHONE",
+                isOnline = true,
+                batteryPercent = existing?.batteryPercent,
+                chargingState = existing?.chargingState ?: ChargingState.UNKNOWN.name,
+                networkConnectivity = existing?.networkConnectivity ?: NetworkConnectivity.UNKNOWN.name,
+                wifiConnected = existing?.wifiConnected ?: false,
+                wifiSignalDbm = existing?.wifiSignalDbm,
+                storageTotalBytes = existing?.storageTotalBytes,
+                storageAvailableBytes = existing?.storageAvailableBytes,
+                uptimeMillis = existing?.uptimeMillis,
+                lastSyncAt = now,
+                lastOnlineAt = now,
+                pairedAt = existing?.pairedAt ?: now,
+                capabilitiesCsv = dto.capabilities.joinToString(","),
+                attentionReason = existing?.attentionReason,
+            ),
+        )
+        deviceDao.insertConnectionEvent(
+            ConnectionHistoryEntity(
+                eventId = UUID.randomUUID().toString(),
+                deviceId = dto.deviceId,
+                eventType = (if (isNew) ConnectionEventType.PAIRED else ConnectionEventType.ONLINE).name,
+                summary = if (isNew) "Terpasang otomatis lewat relay." else "Kamera tersambung.",
+                timestamp = now,
+            ),
+        )
+    }
+
+    private suspend fun handlePresence(payloadJson: String) {
+        val dto = json.decodeFromString<PeerPresenceDto>(payloadJson)
+        if (dto.role != "agent") return
+        val id = dto.deviceId
+        if (id != null) {
+            if (!dto.online) {
+                val known = deviceDao.getDevice(id) ?: return
+                if (known.isOnline) {
+                    deviceDao.markOffline(id)
+                    deviceDao.insertConnectionEvent(
+                        ConnectionHistoryEntity(
+                            eventId = UUID.randomUUID().toString(),
+                            deviceId = id,
+                            eventType = ConnectionEventType.OFFLINE.name,
+                            summary = "Kamera terputus dari relay.",
+                            timestamp = System.currentTimeMillis(),
+                        ),
+                    )
+                }
+            }
+            // online=true tanpa AGENT_HELLO belum cukup info; hello menyusul dari kamera.
+        } else if (!dto.online) {
+            deviceDao.markAllOffline()
         }
     }
 

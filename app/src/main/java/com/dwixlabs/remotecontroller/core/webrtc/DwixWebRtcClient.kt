@@ -3,6 +3,7 @@ package com.dwixlabs.remotecontroller.core.webrtc
 import android.content.Context
 import com.dwixlabs.remotecontroller.BuildConfig
 import com.dwixlabs.remotecontroller.core.network.protocol.IceServerDto
+import com.dwixlabs.remotecontroller.core.network.protocol.RelayProtocol
 import com.dwixlabs.remotecontroller.domain.model.WebRtcStatsSnapshot
 import dagger.hilt.android.qualifiers.ApplicationContext
 import org.webrtc.DataChannel
@@ -59,7 +60,7 @@ class DwixWebRtcClient @Inject constructor(
                 add(PeerConnection.IceServer.builder("stun:stun.cloudflare.com:3478").createIceServer())
                 if (BuildConfig.TURN_URL.isNotBlank()) {
                     add(
-                        PeerConnection.IceServer.builder(BuildConfig.TURN_URL).apply {
+                        PeerConnection.IceServer.builder(RelayProtocol.normalizeIceUrl(BuildConfig.TURN_URL)).apply {
                             if (BuildConfig.TURN_USERNAME.isNotBlank()) setUsername(BuildConfig.TURN_USERNAME)
                             if (BuildConfig.TURN_CREDENTIAL.isNotBlank()) setPassword(BuildConfig.TURN_CREDENTIAL)
                         }.createIceServer(),
@@ -68,7 +69,7 @@ class DwixWebRtcClient @Inject constructor(
             }
         } else {
             iceServersDto.map { dto ->
-                PeerConnection.IceServer.builder(dto.urls).apply {
+                PeerConnection.IceServer.builder(dto.urls.map { RelayProtocol.normalizeIceUrl(it) }).apply {
                     if (!dto.username.isNullOrBlank()) setUsername(dto.username)
                     if (!dto.credential.isNullOrBlank()) setPassword(dto.credential)
                 }.createIceServer()

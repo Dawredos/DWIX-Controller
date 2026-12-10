@@ -1,0 +1,22 @@
+name = "dwix-relay"
+main = "src/index.js"
+compatibility_date = "2024-11-01"
+
+[[durable_objects.bindings]]
+name = "ROOM"
+class_name = "Room"
+
+[[durable_objects.bindings]]
+name = "PAIR"
+class_name = "PairCode"
+
+# Wajib SQLite-backed agar jalan di paket Workers gratis.
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room", "PairCode"]
+
+# Opsional, untuk WebRTC lewat NAT ketat. Atur dengan `wrangler secret put` atau [vars].
+# [vars]
+# TURN_URL = "turn:free.expressturn.com:3478"
+# TURN_USERNAME = "..."
+# TURN_CREDENTIAL = "..."

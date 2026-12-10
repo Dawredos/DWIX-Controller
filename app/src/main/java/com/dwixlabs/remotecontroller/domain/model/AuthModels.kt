@@ -27,3 +27,16 @@ data class UserPreferences(
     val silentStatusNotifications: Boolean = true,
     val attentionAlertsEnabled: Boolean = true,
 )
+
+/** Tanpa akun: seluruh perangkat milik satu operator lokal yang tetap. */
+object LocalOperator {
+    const val UID = "local"
+    val account = UserAccount(
+        uid = UID,
+        email = "",
+        displayLabel = "Controller",
+        isLocalSessionOnly = false,
+        sessionCreatedAt = 0L,
+        sessionExpiresAt = Long.MAX_VALUE,
+    )
+}

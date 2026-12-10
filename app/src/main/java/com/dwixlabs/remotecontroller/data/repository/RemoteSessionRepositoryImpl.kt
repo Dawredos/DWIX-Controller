@@ -1,6 +1,6 @@
 package com.dwixlabs.remotecontroller.data.repository
 
-import com.dwixlabs.remotecontroller.core.network.DwixApiService
+import com.dwixlabs.remotecontroller.core.network.RelayHttpClient
 import com.dwixlabs.remotecontroller.core.network.DwixWebSocketClient
 import com.dwixlabs.remotecontroller.core.network.WebSocketConnectionState
 import com.dwixlabs.remotecontroller.core.network.protocol.RtcIceCandidateDto
@@ -42,7 +42,7 @@ import javax.inject.Singleton
 class RemoteSessionRepositoryImpl @Inject constructor(
     private val webRtcClient: DwixWebRtcClient,
     private val webSocketClient: DwixWebSocketClient,
-    private val apiService: DwixApiService,
+    private val relayHttpClient: RelayHttpClient,
     private val commandRepository: CommandRepository,
     private val json: Json,
 ) : RemoteSessionRepository, DwixWebRtcClient.Listener {
@@ -111,9 +111,9 @@ class RemoteSessionRepositoryImpl @Inject constructor(
                 status = WebRtcSessionStatus.FAILED,
                 qualityProfile = quality,
                 activeCameraLens = lens,
-                statusMessage = "WebSocket gateway is not connected. Live WebRTC streaming requires Phase 3/6 backend + an authorized DWIX Remote Agent.",
+                statusMessage = "Belum tersambung ke relay. Pastikan RELAY_URL/PAIR_SECRET sama dengan DWIX Camera dan internet aktif.",
             )
-            return Result.failure(IllegalStateException("WebSocket gateway disconnected."))
+            return Result.failure(IllegalStateException("Relay disconnected."))
         }
 
         _sessionState.value = RemoteMediaSession(
@@ -123,12 +123,10 @@ class RemoteSessionRepositoryImpl @Inject constructor(
             status = WebRtcSessionStatus.REQUESTING_AUTHORIZATION,
             qualityProfile = quality,
             activeCameraLens = lens,
-            statusMessage = "Awaiting Agent authorization...",
+            statusMessage = "Menunggu kamera menyetujui...",
         )
 
-        val iceServers = runCatching {
-            apiService.getIceServers().body()?.iceServers.orEmpty()
-        }.getOrDefault(emptyList())
+        val iceServers = relayHttpClient.fetchIceServers()?.iceServers.orEmpty()
 
         webRtcClient.startPeerConnection(iceServers)
 

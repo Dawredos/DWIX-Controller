@@ -8,7 +8,6 @@ import com.dwixlabs.remotecontroller.domain.model.Device
 import com.dwixlabs.remotecontroller.domain.model.DeviceLocation
 import com.dwixlabs.remotecontroller.domain.model.DeviceNotification
 import com.dwixlabs.remotecontroller.domain.model.MonitoringMode
-import com.dwixlabs.remotecontroller.domain.model.PairingSession
 import com.dwixlabs.remotecontroller.domain.model.RemoteCommand
 import com.dwixlabs.remotecontroller.domain.model.RemoteMediaSession
 import com.dwixlabs.remotecontroller.domain.model.StreamQualityProfile
@@ -19,10 +18,8 @@ import kotlinx.coroutines.flow.StateFlow
 
 interface AuthRepository {
     val authState: Flow<AuthState>
-    val isFirebaseConfigured: Boolean
-    suspend fun signIn(email: String, password: String): Result<Unit>
-    suspend fun register(email: String, password: String, displayLabel: String): Result<Unit>
-    suspend fun signOut()
+    /** True bila RELAY_URL dan PAIR_SECRET valid tertanam di build ini. */
+    val isRelayConfigured: Boolean
 }
 
 interface DeviceRepository {
@@ -31,17 +28,6 @@ interface DeviceRepository {
     fun observeConnectionHistory(deviceId: String): Flow<List<ConnectionHistoryEntry>>
     suspend fun renameDevice(deviceId: String, customName: String): Result<Unit>
     suspend fun revokeDevice(deviceId: String): Result<Unit>
-}
-
-interface PairingRepository {
-    fun observeActivePairingSessions(ownerUid: String): Flow<List<PairingSession>>
-    suspend fun generatePairingCode(ownerUid: String, targetCustomName: String?): Result<PairingSession>
-    suspend fun joinWithPairingCode(
-        ownerUid: String,
-        rawCode: String,
-        customName: String,
-    ): Result<PairingSession>
-    suspend fun cancelPairingSession(pairingId: String): Result<Unit>
 }
 
 interface CommandRepository {

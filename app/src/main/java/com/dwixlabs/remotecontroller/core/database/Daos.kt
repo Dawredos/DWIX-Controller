@@ -26,29 +26,17 @@ interface DeviceDao {
     @Query("UPDATE devices SET authorizationState = :state, isOnline = 0 WHERE deviceId = :deviceId")
     suspend fun updateAuthorizationState(deviceId: String, state: String)
 
+    @Query("UPDATE devices SET isOnline = 0 WHERE isOnline = 1")
+    suspend fun markAllOffline()
+
+    @Query("UPDATE devices SET isOnline = 0 WHERE deviceId = :deviceId")
+    suspend fun markOffline(deviceId: String)
+
     @Query("SELECT * FROM connection_history WHERE deviceId = :deviceId ORDER BY timestamp DESC")
     fun observeConnectionHistory(deviceId: String): Flow<List<ConnectionHistoryEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertConnectionEvent(entry: ConnectionHistoryEntity)
-}
-
-@Dao
-interface PairingSessionDao {
-    @Query("SELECT * FROM pairing_sessions WHERE ownerUid = :ownerUid ORDER BY createdAt DESC")
-    fun observeSessions(ownerUid: String): Flow<List<PairingSessionEntity>>
-
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsertSession(session: PairingSessionEntity)
-
-    @Query("UPDATE pairing_sessions SET state = :state WHERE pairingId = :pairingId")
-    suspend fun updateState(pairingId: String, state: String)
-
-    @Query("UPDATE pairing_sessions SET state = 'EXPIRED' WHERE state IN ('AWAITING_AGENT', 'AWAITING_BACKEND_SYNC') AND expiresAt <= :nowMillis")
-    suspend fun markExpiredSessions(nowMillis: Long)
-
-    @Query("DELETE FROM pairing_sessions WHERE state IN ('EXPIRED', 'CANCELLED') AND createdAt < :cutoffMillis")
-    suspend fun pruneOldSessions(cutoffMillis: Long)
 }
 
 @Dao

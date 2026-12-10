@@ -5,7 +5,6 @@ import com.dwixlabs.remotecontroller.core.database.ConnectionHistoryEntity
 import com.dwixlabs.remotecontroller.core.database.DeviceEntity
 import com.dwixlabs.remotecontroller.core.database.DeviceNotificationEntity
 import com.dwixlabs.remotecontroller.core.database.LocationPointEntity
-import com.dwixlabs.remotecontroller.core.database.PairingSessionEntity
 import com.dwixlabs.remotecontroller.domain.model.AuthorizationState
 import com.dwixlabs.remotecontroller.domain.model.ChargingState
 import com.dwixlabs.remotecontroller.domain.model.CommandStatus
@@ -17,9 +16,6 @@ import com.dwixlabs.remotecontroller.domain.model.DeviceFormFactor
 import com.dwixlabs.remotecontroller.domain.model.DeviceLocation
 import com.dwixlabs.remotecontroller.domain.model.DeviceNotification
 import com.dwixlabs.remotecontroller.domain.model.NetworkConnectivity
-import com.dwixlabs.remotecontroller.domain.model.PairingDirection
-import com.dwixlabs.remotecontroller.domain.model.PairingSession
-import com.dwixlabs.remotecontroller.domain.model.PairingState
 import com.dwixlabs.remotecontroller.domain.model.RemoteCommand
 
 fun DeviceEntity.toDomain(): Device = Device(
@@ -48,20 +44,6 @@ fun DeviceEntity.toDomain(): Device = Device(
     pairedAt = pairedAt,
     capabilities = capabilitiesCsv.split(',').filter { it.isNotBlank() }.toSet(),
     attentionReason = attentionReason,
-)
-
-fun PairingSessionEntity.toDomain(): PairingSession = PairingSession(
-    pairingId = pairingId,
-    ownerUid = ownerUid,
-    formattedCode = formattedCode,
-    qrUri = qrUri,
-    direction = safeEnum(direction, PairingDirection.CONTROLLER_INITIATED),
-    state = safeEnum(state, PairingState.AWAITING_AGENT),
-    targetCustomName = targetCustomName,
-    createdAt = createdAt,
-    expiresAt = expiresAt,
-    linkedDeviceId = linkedDeviceId,
-    failureReason = failureReason,
 )
 
 fun ConnectionHistoryEntity.toDomain(): ConnectionHistoryEntry = ConnectionHistoryEntry(

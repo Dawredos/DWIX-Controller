@@ -2,13 +2,13 @@
 # sdk.dir diisi otomatis oleh Android Studio. Kalau manual (Windows):
 # sdk.dir=C\:\\Users\\NAMA_KAMU\\AppData\\Local\\Android\\Sdk
 
-# Isi setelah `npx wrangler deploy` di folder gateway/ (lihat gateway/README.md).
-# Ganti dwix-gateway dan SUBDOMAIN dengan yang tampil di output deploy.
-# Wajib diakhiri "/" pada GATEWAY_BASE_URL.
-GATEWAY_BASE_URL=https://dwix-gateway.SUBDOMAIN.workers.dev/v1/
-WEBSOCKET_URL=wss://dwix-gateway.SUBDOMAIN.workers.dev/v1/ws
+# Pairing bawaan: dua nilai ini HARUS SAMA PERSIS dengan yang dipakai DWIX Camera.
+# RELAY_URL = alamat hasil `npx wrangler deploy` di folder relay/
+RELAY_URL=https://dwix-relay.SUBDOMAIN.workers.dev
+# Buat sekali: openssl rand -base64 32 | tr '+/' '-_' | tr -d '='
+PAIR_SECRET=
 
-# Opsional: TURN statis. Kalau pakai TURN dari gateway (secret di Worker), kosongkan saja.
-# TURN_URL=turn:global.relay.metered.ca:80
+# Opsional: TURN statis cadangan bila relay tidak menyediakan TURN.
+# TURN_URL=turn:free.expressturn.com:3478
 # TURN_USERNAME=
 # TURN_CREDENTIAL=

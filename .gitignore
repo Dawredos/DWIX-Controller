@@ -8,10 +8,10 @@
 /captures/
 .externalNativeBuild/
 .cxx/
-app/google-services.json
 *.jks
 *.keystore
 signing.properties
-gateway/node_modules/
-gateway/.wrangler/
-gateway/.dev.vars
+relay/node_modules/
+relay/.wrangler/
+relay/.dev.vars
+relay/package-lock.json

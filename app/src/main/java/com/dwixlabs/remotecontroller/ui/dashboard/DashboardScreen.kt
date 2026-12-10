@@ -60,7 +60,7 @@ fun DashboardScreen(
             OverallConnectionBanner(
                 status = summary.overallConnectionStatus,
                 monitoringModeLabel = uiState.monitoringMode.label,
-                isFirebaseConfigured = uiState.isFirebaseConfigured,
+                isRelayConfigured = uiState.isRelayConfigured,
             )
         }
 
@@ -132,9 +132,9 @@ fun DashboardScreen(
             item {
                 DwixEmptyState(
                     icon = Icons.Outlined.DevicesOther,
-                    title = "No Paired Devices",
-                    description = "DWIX Remote Controller does not fabricate device telemetry. Generate or enter a pairing code in Devices to link an authorized DWIX Remote Agent.",
-                    actionLabel = "Pair New Device",
+                    title = "Belum ada kamera",
+                    description = "Tidak perlu pairing. Buka DWIX Camera (build dengan PAIR_SECRET yang sama) dan ia muncul di sini otomatis.",
+                    actionLabel = "Lihat Devices",
                     onAction = onOpenDevicesTab,
                 )
             }
@@ -156,7 +156,7 @@ fun DashboardScreen(
 private fun OverallConnectionBanner(
     status: OverallConnectionStatus,
     monitoringModeLabel: String,
-    isFirebaseConfigured: Boolean,
+    isRelayConfigured: Boolean,
 ) {
     val (label, color, detail) = when (status) {
         OverallConnectionStatus.NO_DEVICES -> Triple(
@@ -182,7 +182,7 @@ private fun OverallConnectionBanner(
         OverallConnectionStatus.BACKEND_LOCAL_ONLY -> Triple(
             "Local Mode",
             DwixSky,
-            "Firestore & WebSocket sync activate in Phase 3.",
+            "Relay belum dikonfigurasi: isi RELAY_URL dan PAIR_SECRET saat build.",
         )
     }
 
@@ -225,7 +225,7 @@ private fun OverallConnectionBanner(
                     tint = MaterialTheme.colorScheme.primary,
                 )
                 Text(
-                    text = "Mode: $monitoringModeLabel  •  Backend: ${if (isFirebaseConfigured) "Firebase Ready" else "Local Foundation"}",
+                    text = "Mode: $monitoringModeLabel  •  Relay: ${if (isRelayConfigured) "Siap" else "Belum dikonfigurasi"}",
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

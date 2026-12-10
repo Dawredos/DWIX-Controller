@@ -32,7 +32,7 @@ data class DashboardUiState(
     ),
     val allAuthorizedDevices: List<Device> = emptyList(),
     val monitoringMode: MonitoringMode = MonitoringMode.BALANCED,
-    val isFirebaseConfigured: Boolean = false,
+    val isRelayConfigured: Boolean = false,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -57,17 +57,17 @@ class DashboardViewModel @Inject constructor(
     ) { devices, prefs ->
         val summary = getDashboardSummaryUseCase(
             devices = devices,
-            isBackendConnected = authRepository.isFirebaseConfigured,
+            isBackendConnected = authRepository.isRelayConfigured,
         )
         DashboardUiState(
             summary = summary,
             allAuthorizedDevices = summary.recentlyActiveDevices,
             monitoringMode = prefs.monitoringMode,
-            isFirebaseConfigured = authRepository.isFirebaseConfigured,
+            isRelayConfigured = authRepository.isRelayConfigured,
         )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = DashboardUiState(isFirebaseConfigured = authRepository.isFirebaseConfigured),
+        initialValue = DashboardUiState(isRelayConfigured = authRepository.isRelayConfigured),
     )
 }

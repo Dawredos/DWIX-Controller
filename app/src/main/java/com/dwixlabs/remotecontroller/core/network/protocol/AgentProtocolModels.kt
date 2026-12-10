@@ -4,32 +4,34 @@ import kotlinx.serialization.Serializable
 
 /**
  * Canonical protocol DTOs matching docs/AGENT_PROTOCOL_SPEC.md v1.0.0.
- * Shared contract between DWIX Remote Controller and future DWIX Remote Agent.
+ * Shared contract between DWIX Remote Controller and DWIX Camera (agent).
  */
 object ProtocolConstants {
     const val PROTOCOL_VERSION = "1.0.0"
-    const val PAIRING_TTL_MILLIS = 5 * 60 * 1000L
     const val DEFAULT_COMMAND_TTL_MILLIS = 60 * 1000L
 }
 
+/** AGENT_HELLO dari DWIX Camera: identitas perangkat, dikirim tiap kali ia tersambung ke relay. */
 @Serializable
-data class DeviceRegistrationDto(
+data class DeviceHelloDto(
+    val protocolVersion: String = ProtocolConstants.PROTOCOL_VERSION,
     val deviceId: String,
-    val ownerUid: String,
-    val customName: String,
+    val deviceName: String,
     val manufacturer: String,
     val model: String,
     val androidVersion: String,
     val sdkInt: Int,
     val agentAppVersion: String,
-    val protocolVersion: String = ProtocolConstants.PROTOCOL_VERSION,
-    val fcmToken: String? = null,
     val capabilities: List<String> = emptyList(),
-    val authorizationState: String,
-    val devicePublicKey: String,
-    val pairedAt: Long,
-    val lastSyncAt: Long? = null,
-    val revokedAt: Long? = null,
+)
+
+/** PEER_PRESENCE dari relay. Untuk role "agent", deviceId (bila ada) menunjuk kamera yang masuk/keluar. */
+@Serializable
+data class PeerPresenceDto(
+    val role: String,
+    val online: Boolean,
+    val count: Int = 0,
+    val deviceId: String? = null,
 )
 
 @Serializable
@@ -44,36 +46,14 @@ data class DeviceStatusSyncDto(
     val networkType: String,
     val wifiConnected: Boolean,
     val wifiSsidHash: String? = null,
+    val batteryTempCelsius: Float? = null,
+    val agentServiceStatus: String? = null,
     val wifiSignalDbm: Int? = null,
     val storageTotalBytes: Long? = null,
     val storageAvailableBytes: Long? = null,
     val uptimeMillis: Long? = null,
     val androidVersion: String,
     val lastSyncAt: Long,
-)
-
-@Serializable
-data class PairingSessionCreateRequestDto(
-    val protocolVersion: String = ProtocolConstants.PROTOCOL_VERSION,
-    val pairingId: String,
-    val pairingCodeHash: String,
-    val controllerNonce: String,
-    val targetCustomName: String? = null,
-    val createdAt: Long,
-    val expiresAt: Long,
-)
-
-@Serializable
-data class PairingConfirmRequestDto(
-    val protocolVersion: String = ProtocolConstants.PROTOCOL_VERSION,
-    val pairingCode: String,
-    val customName: String,
-)
-
-@Serializable
-data class DevicePatchRequestDto(
-    val customName: String? = null,
-    val monitoringMode: String? = null,
 )
 
 @Serializable
@@ -201,6 +181,17 @@ data class RtcSessionEndDto(
     val sessionId: String,
     val deviceId: String,
     val reason: String,
+)
+
+/** Thumbnail galeri dari Camera (perintah SYNC_GALLERY). Controller menerima tapi belum menampilkannya. */
+@Serializable
+data class GalleryMediaMetadataDto(
+    val protocolVersion: String = ProtocolConstants.PROTOCOL_VERSION,
+    val mediaStoreId: Long = 0L,
+    val deviceId: String = "",
+    val displayName: String = "",
+    val mimeType: String = "",
+    val thumbnailBase64: String? = null,
 )
 
 @Serializable

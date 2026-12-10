@@ -37,25 +37,6 @@ data class DeviceEntity(
 )
 
 @Entity(
-    tableName = "pairing_sessions",
-    indices = [Index("ownerUid"), Index("state")],
-)
-data class PairingSessionEntity(
-    @PrimaryKey val pairingId: String,
-    val ownerUid: String,
-    val formattedCode: String,
-    val codeHash: String,
-    val qrUri: String,
-    val direction: String,
-    val state: String,
-    val targetCustomName: String?,
-    val createdAt: Long,
-    val expiresAt: Long,
-    val linkedDeviceId: String?,
-    val failureReason: String?,
-)
-
-@Entity(
     tableName = "connection_history",
     indices = [Index("deviceId"), Index("timestamp")],
 )

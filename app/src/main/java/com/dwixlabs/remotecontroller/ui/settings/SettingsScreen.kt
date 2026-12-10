@@ -10,13 +10,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Logout
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -35,10 +32,8 @@ import com.dwixlabs.remotecontroller.BuildConfig
 import com.dwixlabs.remotecontroller.core.designsystem.component.DwixSectionHeader
 import com.dwixlabs.remotecontroller.core.network.DwixWebSocketClient
 import com.dwixlabs.remotecontroller.core.network.WebSocketConnectionState
-import com.dwixlabs.remotecontroller.domain.model.AuthState
 import com.dwixlabs.remotecontroller.domain.model.MonitoringMode
 import com.dwixlabs.remotecontroller.domain.model.ThemePreference
-import com.dwixlabs.remotecontroller.domain.model.UserAccount
 import com.dwixlabs.remotecontroller.domain.model.UserPreferences
 import com.dwixlabs.remotecontroller.domain.repository.AuthRepository
 import com.dwixlabs.remotecontroller.domain.repository.PreferencesRepository
@@ -52,8 +47,8 @@ import javax.inject.Inject
 
 data class SettingsUiState(
     val preferences: UserPreferences = UserPreferences(),
-    val account: UserAccount? = null,
-    val isFirebaseConfigured: Boolean = false,
+    val lastError: String? = null,
+    val isRelayConfigured: Boolean = false,
     val webSocketState: WebSocketConnectionState = WebSocketConnectionState.UNCONFIGURED,
 )
 
@@ -66,19 +61,19 @@ class SettingsViewModel @Inject constructor(
 
     val uiState: StateFlow<SettingsUiState> = combine(
         preferencesRepository.preferences,
-        authRepository.authState,
         webSocketClient.connectionState,
-    ) { prefs, auth, wsState ->
+        webSocketClient.lastError,
+    ) { prefs, wsState, lastError ->
         SettingsUiState(
             preferences = prefs,
-            account = (auth as? AuthState.Authenticated)?.account,
-            isFirebaseConfigured = authRepository.isFirebaseConfigured,
+            lastError = lastError,
+            isRelayConfigured = authRepository.isRelayConfigured,
             webSocketState = wsState,
         )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = SettingsUiState(isFirebaseConfigured = authRepository.isFirebaseConfigured),
+        initialValue = SettingsUiState(isRelayConfigured = authRepository.isRelayConfigured),
     )
 
     fun setThemePreference(theme: ThemePreference) {
@@ -95,10 +90,6 @@ class SettingsViewModel @Inject constructor(
 
     fun setAttentionAlertsEnabled(enabled: Boolean) {
         viewModelScope.launch { preferencesRepository.setAttentionAlertsEnabled(enabled) }
-    }
-
-    fun signOut() {
-        viewModelScope.launch { authRepository.signOut() }
     }
 }
 
@@ -196,7 +187,7 @@ fun SettingsScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Attention Alerts", style = MaterialTheme.typography.titleMedium)
                         Text(
-                            "Notify on device revocation, pairing events, or critical battery.",
+                            "Notify on device offline or critical battery.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -210,32 +201,32 @@ fun SettingsScreen(
         }
 
         item {
-            SettingsCard(title = "Operator Account & Security") {
-                uiState.account?.let { account ->
-                    Text("Signed in as ${account.email}", style = MaterialTheme.typography.bodyLarge)
+            SettingsCard(title = "Koneksi ke DWIX Camera") {
+                Text(
+                    text = if (uiState.isRelayConfigured) {
+                        "Terpasang otomatis lewat relay. Tidak perlu login, kode, atau QR."
+                    } else {
+                        "RELAY_URL / PAIR_SECRET belum diisi saat build. Isi di local.properties atau Codemagic, lalu build ulang."
+                    },
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+                Text(
+                    text = "Relay: ${uiState.webSocketState.name}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                uiState.lastError?.let { error ->
                     Text(
-                        text = "UID: ${account.uid} • Session: ${if (account.isLocalSessionOnly) "Keystore Local (Phase 1–2)" else "Firebase Auth"}",
+                        text = error,
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = MaterialTheme.colorScheme.error,
                     )
                 }
                 Text(
-                    text = "Protocol v${BuildConfig.PROTOCOL_VERSION} • App ${BuildConfig.VERSION_NAME} • TLS Enforced",
+                    text = "Protocol v${BuildConfig.PROTOCOL_VERSION} • App ${BuildConfig.VERSION_NAME} • TLS",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Text(
-                    text = "WebSocket: ${uiState.webSocketState.name} • Firebase: ${if (uiState.isFirebaseConfigured) "Configured" else "Unconfigured"}",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                OutlinedButton(
-                    onClick = viewModel::signOut,
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                ) {
-                    Icon(Icons.Outlined.Logout, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
-                    Text("Sign Out")
-                }
             }
         }
     }

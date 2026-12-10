@@ -8,6 +8,10 @@
 > [!IMPORTANT]
 > Both **DWIX Remote Controller** and the future **DWIX Remote Agent** must adhere strictly to this specification. Neither application may hardcode internal assumptions about the other's UI or local storage. All remote video/audio media MUST flow over encrypted WebRTC peer connections—never through Cloud Firestore.
 
+> [!NOTE]
+> **Diperbarui (lite):** transport dan identitas kini lewat relay tanpa akun. Bagian Firebase/FCM/Keystore/pairing code
+> di bawah ini sudah tidak dipakai; lihat `docs/PAIRING.md`. Bentuk frame dan DTO (v1.0.0) tidak berubah.
+
 ---
 
 ## 1. Device Registration Schema (Cloud Firestore)

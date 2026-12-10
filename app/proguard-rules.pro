@@ -9,13 +9,9 @@
     *** Companion;
 }
 
-# Retrofit / OkHttp
+# OkHttp
 -dontwarn okhttp3.**
 -dontwarn okio.**
--keepattributes Exceptions
--keepclasseswithmembers class * {
-    @retrofit2.http.* <methods>;
-}
 
 # WebRTC native JNI bindings
 -keep class org.webrtc.** { *; }
