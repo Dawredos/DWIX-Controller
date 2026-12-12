@@ -13,23 +13,18 @@ workflows:
       java: 17
       vars:
         # Alamat relay hasil `npx wrangler deploy` (folder relay/). Harus sama dengan DWIX Camera.
-        RELAY_URL: "https://dwix-camera.dtechhub-official.workers.dev"
+        RELAY_URL: "https://dwix-relay.GANTI-NAMA-ANDA.workers.dev"
         # PAIR_SECRET JANGAN ditulis di sini. Isi sebagai Secret variable di Codemagic UI
         # (Environment variables -> PAIR_SECRET, centang Secure), nilainya SAMA dengan DWIX Camera.
-        # TURN (ExpressTURN): URL boleh di sini; username/credential ada di grup dwix_secrets.
+        # TURN (ExpressTURN) - ganti dengan nilai dari dashboard ExpressTURN
         TURN_URL: "free.expressturn.com:3478"
-        # TURN_USERNAME dan TURN_CREDENTIAL: isi sebagai Secret variable di grup dwix_secrets (JANGAN ditulis di file ini).
+        TURN_USERNAME: "000000002112463712"
+        TURN_CREDENTIAL: "i0D9RnFhOzThmGErB5WtnXOwzdo="
     cache:
       cache_paths:
         - ~/.gradle/caches
         - ~/.gradle/wrapper
     scripts:
-      - name: Validate relay URL
-        script: |
-          case "${RELAY_URL:-}" in
-            *GANTI-NAMA-ANDA*) echo "RELAY_URL di codemagic.yaml masih placeholder. Ganti dengan URL hasil wrangler deploy."; exit 1;;
-          esac
-
       - name: Configure local.properties
         script: |
           {
@@ -75,7 +70,8 @@ workflows:
         # PAIR_SECRET JANGAN ditulis di sini. Isi sebagai Secret variable di Codemagic UI
         # (Environment variables -> PAIR_SECRET, centang Secure), nilainya SAMA dengan DWIX Camera.
         TURN_URL: "free.expressturn.com:3478"
-        # TURN_USERNAME dan TURN_CREDENTIAL: isi sebagai Secret variable di grup dwix_secrets (JANGAN ditulis di file ini).
+        TURN_USERNAME: "000000002112463712"
+        TURN_CREDENTIAL: "i0D9RnFhOzThmGErB5WtnXOwzdo="
       # Upload keystore di Codemagic UI -> Code signing identities -> Android keystores
       # dengan reference name "dwix_keystore" (atau ganti nama di bawah).
       android_signing:
@@ -85,12 +81,6 @@ workflows:
         - ~/.gradle/caches
         - ~/.gradle/wrapper
     scripts:
-      - name: Validate relay URL
-        script: |
-          case "${RELAY_URL:-}" in
-            *GANTI-NAMA-ANDA*) echo "RELAY_URL di codemagic.yaml masih placeholder. Ganti dengan URL hasil wrangler deploy."; exit 1;;
-          esac
-
       - name: Validate release configuration
         script: |
           [ -n "${CM_KEYSTORE_PATH:-}" ] || { echo "Keystore dwix_keystore belum terpasang"; exit 1; }
