@@ -183,14 +183,21 @@ data class RtcSessionEndDto(
     val reason: String,
 )
 
-/** Thumbnail galeri dari Camera (perintah SYNC_GALLERY). Controller menerima tapi belum menampilkannya. */
+/** Metadata + thumbnail JPEG ~320px dari Camera (frame GALLERY_MEDIA, dipicu perintah SYNC_GALLERY). */
 @Serializable
 data class GalleryMediaMetadataDto(
     val protocolVersion: String = ProtocolConstants.PROTOCOL_VERSION,
     val mediaStoreId: Long = 0L,
     val deviceId: String = "",
+    val bucketId: String = "",
+    val albumName: String = "",
     val displayName: String = "",
     val mimeType: String = "",
+    val sizeBytes: Long = 0L,
+    val width: Int = 0,
+    val height: Int = 0,
+    val durationMs: Long? = null,
+    val dateTakenMillis: Long = 0L,
     val thumbnailBase64: String? = null,
 )
 

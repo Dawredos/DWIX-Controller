@@ -9,6 +9,7 @@ import com.dwixlabs.remotecontroller.domain.model.DeviceLocation
 import com.dwixlabs.remotecontroller.domain.model.DeviceNotification
 import com.dwixlabs.remotecontroller.domain.model.MonitoringMode
 import com.dwixlabs.remotecontroller.domain.model.RemoteCommand
+import com.dwixlabs.remotecontroller.domain.model.RemoteMediaItem
 import com.dwixlabs.remotecontroller.domain.model.RemoteMediaSession
 import com.dwixlabs.remotecontroller.domain.model.StreamQualityProfile
 import com.dwixlabs.remotecontroller.domain.model.ThemePreference
@@ -50,6 +51,11 @@ interface NotificationRepository {
 interface LocationRepository {
     fun observeLatestLocation(deviceId: String): Flow<DeviceLocation?>
     fun observeLocationHistory(deviceId: String): Flow<List<DeviceLocation>>
+}
+
+interface RemoteMediaRepository {
+    /** Thumbnail galeri kamera yang sudah tersinkron, terbaru lebih dulu. */
+    fun observeMedia(deviceId: String): Flow<List<RemoteMediaItem>>
 }
 
 interface PreferencesRepository {

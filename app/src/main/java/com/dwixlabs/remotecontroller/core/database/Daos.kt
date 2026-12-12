@@ -92,3 +92,25 @@ interface LocationDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(locations: List<LocationPointEntity>)
 }
+
+@Dao
+interface RemoteMediaDao {
+    @Query("SELECT * FROM remote_media WHERE deviceId = :deviceId ORDER BY dateTakenMillis DESC")
+    fun observeForDevice(deviceId: String): Flow<List<RemoteMediaEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(item: RemoteMediaEntity)
+
+    /** Jalur thumbnail milik item yang melewati batas [keep] terbaru; dihapus sebelum barisnya dipangkas. */
+    @Query(
+        "SELECT thumbnailPath FROM remote_media WHERE deviceId = :deviceId AND thumbnailPath IS NOT NULL AND mediaKey NOT IN " +
+            "(SELECT mediaKey FROM remote_media WHERE deviceId = :deviceId ORDER BY dateTakenMillis DESC LIMIT :keep)",
+    )
+    suspend fun overflowThumbnailPaths(deviceId: String, keep: Int): List<String>
+
+    @Query(
+        "DELETE FROM remote_media WHERE deviceId = :deviceId AND mediaKey NOT IN " +
+            "(SELECT mediaKey FROM remote_media WHERE deviceId = :deviceId ORDER BY dateTakenMillis DESC LIMIT :keep)",
+    )
+    suspend fun trim(deviceId: String, keep: Int)
+}

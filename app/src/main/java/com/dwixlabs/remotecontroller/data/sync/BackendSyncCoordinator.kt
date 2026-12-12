@@ -9,11 +9,14 @@ import com.dwixlabs.remotecontroller.core.database.DeviceNotificationEntity
 import com.dwixlabs.remotecontroller.core.database.LocationDao
 import com.dwixlabs.remotecontroller.core.database.LocationPointEntity
 import com.dwixlabs.remotecontroller.core.database.NotificationDao
+import com.dwixlabs.remotecontroller.core.database.RemoteMediaDao
+import com.dwixlabs.remotecontroller.core.database.RemoteMediaEntity
 import com.dwixlabs.remotecontroller.core.network.DwixWebSocketClient
 import com.dwixlabs.remotecontroller.core.network.WebSocketConnectionState
 import com.dwixlabs.remotecontroller.core.network.protocol.CommandStatusEnvelopeDto
 import com.dwixlabs.remotecontroller.core.network.protocol.DeviceHelloDto
 import com.dwixlabs.remotecontroller.core.network.protocol.DeviceStatusSyncDto
+import com.dwixlabs.remotecontroller.core.network.protocol.GalleryMediaMetadataDto
 import com.dwixlabs.remotecontroller.core.network.protocol.LocationUpdateDto
 import com.dwixlabs.remotecontroller.core.network.protocol.NotificationSyncDto
 import com.dwixlabs.remotecontroller.core.network.protocol.PeerPresenceDto
@@ -25,6 +28,9 @@ import com.dwixlabs.remotecontroller.domain.model.NetworkConnectivity
 import com.dwixlabs.remotecontroller.domain.model.WebRtcSessionStatus
 import com.dwixlabs.remotecontroller.domain.repository.PreferencesRepository
 import com.dwixlabs.remotecontroller.domain.repository.RemoteSessionRepository
+import android.content.Context
+import android.util.Base64
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -34,6 +40,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
+import java.io.File
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -44,6 +51,7 @@ import javax.inject.Singleton
  */
 @Singleton
 class BackendSyncCoordinator @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val preferencesRepository: PreferencesRepository,
     private val remoteSessionRepository: RemoteSessionRepository,
     private val webSocketClient: DwixWebSocketClient,
@@ -51,6 +59,7 @@ class BackendSyncCoordinator @Inject constructor(
     private val commandDao: CommandDao,
     private val notificationDao: NotificationDao,
     private val locationDao: LocationDao,
+    private val remoteMediaDao: RemoteMediaDao,
     private val json: Json,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -106,6 +115,7 @@ class BackendSyncCoordinator @Inject constructor(
                         "COMMAND_STATUS_UPDATE" -> handleCommandStatusUpdate(frame.payloadJson)
                         "NOTIFICATION_SYNC" -> handleNotificationSync(frame.payloadJson)
                         "LOCATION_UPDATE" -> handleLocationUpdate(frame.payloadJson)
+                        "GALLERY_MEDIA" -> handleGalleryMedia(frame.payloadJson)
                     }
                 }
             }
@@ -288,5 +298,50 @@ class BackendSyncCoordinator @Inject constructor(
                 ),
             ),
         )
+    }
+
+    /** Simpan thumbnail dari Camera sebagai berkas, metadatanya ke Room; hanya dari perangkat yang berwenang. */
+    private suspend fun handleGalleryMedia(payloadJson: String) {
+        val dto = runCatching { json.decodeFromString<GalleryMediaMetadataDto>(payloadJson) }.getOrNull() ?: return
+        if (dto.deviceId.isBlank() || dto.mediaStoreId <= 0L) return
+        val device = deviceDao.getDevice(dto.deviceId) ?: return
+        if (device.authorizationState != AuthorizationState.AUTHORIZED.name) return
+
+        val mediaKey = "${dto.deviceId}:${dto.mediaStoreId}"
+        val thumbnailPath = dto.thumbnailBase64?.takeIf { it.isNotBlank() }?.let { encoded ->
+            runCatching {
+                val dir = File(context.filesDir, MEDIA_DIR).apply { mkdirs() }
+                val file = File(dir, mediaKey.replace(Regex("[^A-Za-z0-9_-]"), "_") + ".jpg")
+                file.writeBytes(Base64.decode(encoded, Base64.DEFAULT))
+                file.absolutePath
+            }.getOrNull()
+        }
+        remoteMediaDao.upsert(
+            RemoteMediaEntity(
+                mediaKey = mediaKey,
+                deviceId = dto.deviceId,
+                mediaStoreId = dto.mediaStoreId,
+                albumName = dto.albumName,
+                displayName = dto.displayName,
+                mimeType = dto.mimeType,
+                sizeBytes = dto.sizeBytes,
+                width = dto.width,
+                height = dto.height,
+                durationMs = dto.durationMs,
+                dateTakenMillis = dto.dateTakenMillis,
+                thumbnailPath = thumbnailPath,
+                receivedAt = System.currentTimeMillis(),
+            ),
+        )
+        // Batasi cache per perangkat: hapus berkas thumbnail yang tergeser, lalu barisnya.
+        remoteMediaDao.overflowThumbnailPaths(dto.deviceId, MAX_MEDIA_PER_DEVICE).forEach { path ->
+            runCatching { File(path).delete() }
+        }
+        remoteMediaDao.trim(dto.deviceId, MAX_MEDIA_PER_DEVICE)
+    }
+
+    private companion object {
+        const val MEDIA_DIR = "remote_media"
+        const val MAX_MEDIA_PER_DEVICE = 200
     }
 }

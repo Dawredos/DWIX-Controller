@@ -234,6 +234,7 @@ fun ActivityScreen(
                                 CommandType.SYNC_STATUS,
                                 CommandType.REQUEST_LOCATION,
                                 CommandType.SYNC_NOTIFICATIONS,
+                                CommandType.SYNC_GALLERY,
                                 CommandType.START_SCREEN_SHARE,
                                 CommandType.START_CAMERA_STREAM,
                                 CommandType.START_MICROPHONE_STREAM,

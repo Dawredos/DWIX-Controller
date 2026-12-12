@@ -5,6 +5,7 @@ import com.dwixlabs.remotecontroller.core.database.ConnectionHistoryEntity
 import com.dwixlabs.remotecontroller.core.database.DeviceEntity
 import com.dwixlabs.remotecontroller.core.database.DeviceNotificationEntity
 import com.dwixlabs.remotecontroller.core.database.LocationPointEntity
+import com.dwixlabs.remotecontroller.core.database.RemoteMediaEntity
 import com.dwixlabs.remotecontroller.domain.model.AuthorizationState
 import com.dwixlabs.remotecontroller.domain.model.ChargingState
 import com.dwixlabs.remotecontroller.domain.model.CommandStatus
@@ -17,6 +18,7 @@ import com.dwixlabs.remotecontroller.domain.model.DeviceLocation
 import com.dwixlabs.remotecontroller.domain.model.DeviceNotification
 import com.dwixlabs.remotecontroller.domain.model.NetworkConnectivity
 import com.dwixlabs.remotecontroller.domain.model.RemoteCommand
+import com.dwixlabs.remotecontroller.domain.model.RemoteMediaItem
 
 fun DeviceEntity.toDomain(): Device = Device(
     deviceId = deviceId,
@@ -88,6 +90,20 @@ fun LocationPointEntity.toDomain(): DeviceLocation = DeviceLocation(
     altitudeMeters = altitudeMeters,
     provider = provider,
     recordedAt = recordedAt,
+)
+
+fun RemoteMediaEntity.toDomain(): RemoteMediaItem = RemoteMediaItem(
+    mediaKey = mediaKey,
+    deviceId = deviceId,
+    albumName = albumName,
+    displayName = displayName,
+    mimeType = mimeType,
+    sizeBytes = sizeBytes,
+    width = width,
+    height = height,
+    durationMs = durationMs,
+    dateTakenMillis = dateTakenMillis,
+    thumbnailPath = thumbnailPath,
 )
 
 private inline fun <reified T : Enum<T>> safeEnum(name: String, fallback: T): T =

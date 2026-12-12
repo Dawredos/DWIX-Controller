@@ -178,7 +178,10 @@ class DwixWebSocketClient @Inject constructor(
                 }
 
                 override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                    handleDisconnect(gen, response?.code ?: 0, t.message)
+                    // Sertakan isi balasan server (mis. {"error":"internal","detail":...}) agar penyebab 500 terlihat.
+                    val body = runCatching { response?.body?.string()?.trim()?.take(300) }.getOrNull()
+                    val detail = listOfNotNull(t.message, body?.takeIf { it.isNotEmpty() }).joinToString(" | ")
+                    handleDisconnect(gen, response?.code ?: 0, detail.ifEmpty { null })
                 }
             },
         )

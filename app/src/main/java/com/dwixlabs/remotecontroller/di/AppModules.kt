@@ -7,12 +7,14 @@ import com.dwixlabs.remotecontroller.core.database.DeviceDao
 import com.dwixlabs.remotecontroller.core.database.DwixDatabase
 import com.dwixlabs.remotecontroller.core.database.LocationDao
 import com.dwixlabs.remotecontroller.core.database.NotificationDao
+import com.dwixlabs.remotecontroller.core.database.RemoteMediaDao
 import com.dwixlabs.remotecontroller.data.repository.AuthRepositoryImpl
 import com.dwixlabs.remotecontroller.data.repository.CommandRepositoryImpl
 import com.dwixlabs.remotecontroller.data.repository.DeviceRepositoryImpl
 import com.dwixlabs.remotecontroller.data.repository.LocationRepositoryImpl
 import com.dwixlabs.remotecontroller.data.repository.NotificationRepositoryImpl
 import com.dwixlabs.remotecontroller.data.repository.PreferencesRepositoryImpl
+import com.dwixlabs.remotecontroller.data.repository.RemoteMediaRepositoryImpl
 import com.dwixlabs.remotecontroller.data.repository.RemoteSessionRepositoryImpl
 import com.dwixlabs.remotecontroller.domain.repository.AuthRepository
 import com.dwixlabs.remotecontroller.domain.repository.CommandRepository
@@ -20,6 +22,7 @@ import com.dwixlabs.remotecontroller.domain.repository.DeviceRepository
 import com.dwixlabs.remotecontroller.domain.repository.LocationRepository
 import com.dwixlabs.remotecontroller.domain.repository.NotificationRepository
 import com.dwixlabs.remotecontroller.domain.repository.PreferencesRepository
+import com.dwixlabs.remotecontroller.domain.repository.RemoteMediaRepository
 import com.dwixlabs.remotecontroller.domain.repository.RemoteSessionRepository
 import dagger.Binds
 import dagger.Module
@@ -78,6 +81,9 @@ object CoreModule {
 
     @Provides
     fun provideLocationDao(db: DwixDatabase): LocationDao = db.locationDao()
+
+    @Provides
+    fun provideRemoteMediaDao(db: DwixDatabase): RemoteMediaDao = db.remoteMediaDao()
 }
 
 @Module
@@ -107,6 +113,10 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindPreferencesRepository(impl: PreferencesRepositoryImpl): PreferencesRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindRemoteMediaRepository(impl: RemoteMediaRepositoryImpl): RemoteMediaRepository
 
     @Binds
     @Singleton

@@ -55,6 +55,7 @@ private enum class DeviceDetailTab(val label: String) {
     OVERVIEW("Overview"),
     NOTIFICATIONS("Notifications"),
     LOCATION("Location"),
+    GALLERY("Gallery"),
     SCREEN_MIRRORING("Screen Mirroring"),
     CAMERA("Camera"),
     DEVICE_INFO("Device Information"),
@@ -132,6 +133,10 @@ fun DeviceDetailScreen(
                         latestLocation = uiState.latestLocation,
                         locationHistory = uiState.locationHistory,
                         onRefreshLocation = { viewModel.queueCommand(CommandType.REQUEST_LOCATION) },
+                    )
+                    DeviceDetailTab.GALLERY -> DeviceGalleryTab(
+                        media = uiState.media,
+                        onRequestSync = { viewModel.queueCommand(CommandType.SYNC_GALLERY) },
                     )
                     DeviceDetailTab.SCREEN_MIRRORING -> ScreenMirroringTab(
                         deviceId = device.deviceId,

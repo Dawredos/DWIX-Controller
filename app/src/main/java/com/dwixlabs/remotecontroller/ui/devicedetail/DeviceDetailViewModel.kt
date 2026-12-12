@@ -10,12 +10,14 @@ import com.dwixlabs.remotecontroller.domain.model.Device
 import com.dwixlabs.remotecontroller.domain.model.DeviceLocation
 import com.dwixlabs.remotecontroller.domain.model.DeviceNotification
 import com.dwixlabs.remotecontroller.domain.model.RemoteCommand
+import com.dwixlabs.remotecontroller.domain.model.RemoteMediaItem
 import com.dwixlabs.remotecontroller.domain.model.RemoteMediaSession
 import com.dwixlabs.remotecontroller.domain.model.StreamQualityProfile
 import com.dwixlabs.remotecontroller.domain.repository.CommandRepository
 import com.dwixlabs.remotecontroller.domain.repository.DeviceRepository
 import com.dwixlabs.remotecontroller.domain.repository.LocationRepository
 import com.dwixlabs.remotecontroller.domain.repository.NotificationRepository
+import com.dwixlabs.remotecontroller.domain.repository.RemoteMediaRepository
 import com.dwixlabs.remotecontroller.domain.repository.RemoteSessionRepository
 import com.dwixlabs.remotecontroller.ui.navigation.DwixRoutes
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -33,6 +35,7 @@ data class DeviceDetailUiState(
     val latestLocation: DeviceLocation? = null,
     val locationHistory: List<DeviceLocation> = emptyList(),
     val commands: List<RemoteCommand> = emptyList(),
+    val media: List<RemoteMediaItem> = emptyList(),
     val mediaSession: RemoteMediaSession = RemoteMediaSession(),
     val actionMessage: String? = null,
 )
@@ -44,6 +47,7 @@ class DeviceDetailViewModel @Inject constructor(
     private val notificationRepository: NotificationRepository,
     locationRepository: LocationRepository,
     private val commandRepository: CommandRepository,
+    remoteMediaRepository: RemoteMediaRepository,
     private val remoteSessionRepository: RemoteSessionRepository,
     val webRtcClient: DwixWebRtcClient,
 ) : ViewModel() {
@@ -57,6 +61,7 @@ class DeviceDetailViewModel @Inject constructor(
         locationRepository.observeLatestLocation(deviceId),
         locationRepository.observeLocationHistory(deviceId),
         commandRepository.observeCommands(deviceId),
+        remoteMediaRepository.observeMedia(deviceId),
         remoteSessionRepository.sessionState,
         messageFlow,
     ) { values ->
@@ -67,8 +72,9 @@ class DeviceDetailViewModel @Inject constructor(
             latestLocation = values[2] as DeviceLocation?,
             locationHistory = values[3] as List<DeviceLocation>,
             commands = values[4] as List<RemoteCommand>,
-            mediaSession = values[5] as RemoteMediaSession,
-            actionMessage = values[6] as String?,
+            media = values[5] as List<RemoteMediaItem>,
+            mediaSession = values[6] as RemoteMediaSession,
+            actionMessage = values[7] as String?,
         )
     }.stateIn(
         scope = viewModelScope,

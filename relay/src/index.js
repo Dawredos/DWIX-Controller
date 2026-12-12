@@ -36,10 +36,37 @@ function bearer(request) {
   return h.startsWith("Bearer ") ? h.slice(7).trim() : "";
 }
 
+const BUILD = "2026-12-12.2";
+
+function bindingsOf(env) {
+  return { ROOM: !!(env && env.ROOM), PAIR: !!(env && env.PAIR) };
+}
+
 export default {
   async fetch(request, env) {
+    try {
+      return await route(request, env);
+    } catch (e) {
+      // Jangan biarkan Worker melempar mentah (Cloudflare akan membalas 500 kosong tanpa petunjuk).
+      const detail = String((e && e.message) || e).slice(0, 300);
+      console.error("dwix-relay error:", detail);
+      return json({ error: "internal", detail, build: BUILD, bindings: bindingsOf(env) }, 500);
+    }
+  },
+};
+
+async function route(request, env) {
     const url = new URL(request.url);
     const path = url.pathname;
+
+    if (request.method === "GET" && path === "/v1/health") {
+      return json({ service: "dwix-relay", protocol: PROTOCOL_VERSION, build: BUILD, bindings: bindingsOf(env) });
+    }
+    if (path.startsWith("/v1/pair/") || path.startsWith("/v1/room/")) {
+      if (!env.ROOM || !env.PAIR) {
+        return json({ error: "missing_durable_object_binding", hint: "Binding ROOM/PAIR tidak terpasang. Deploy dari folder relay/ dengan wrangler.toml ini.", bindings: bindingsOf(env) }, 500);
+      }
+    }
 
     if (request.method === "POST" && path === "/v1/pair/offer") {
       let body;
@@ -96,10 +123,9 @@ export default {
       return stub.fetch(new Request("https://room/ws?role=" + role + "&device=" + device, request));
     }
 
-    if (path === "/" || path === "/v1") return json({ service: "dwix-relay", protocol: PROTOCOL_VERSION });
+    if (path === "/" || path === "/v1") return json({ service: "dwix-relay", protocol: PROTOCOL_VERSION, build: BUILD });
     return new Response("not found", { status: 404 });
-  },
-};
+}
 
 // ------------------------------------------------------------------ Room
 
@@ -111,6 +137,18 @@ function frame(eventType, payload) {
     timestamp: Date.now(),
     payloadJson: JSON.stringify(payload),
   });
+}
+
+// Socket yang sudah mati (HP restart/jaringan putus) bisa masih terdaftar di getWebSockets().
+// send() ke socket itu melempar TypeError dan menjatuhkan seluruh request, jadi SEMUA kirim lewat sini.
+function safeSend(ws, data) {
+  try {
+    ws.send(data);
+    return true;
+  } catch {
+    try { ws.close(1011, "stale"); } catch {}
+    return false;
+  }
 }
 
 export class Room {
@@ -127,7 +165,7 @@ export class Room {
 
     if (url.pathname === "/notify") {
       const { eventType, payload } = await request.json();
-      for (const ws of this.sockets("agent")) ws.send(frame(eventType, payload));
+      for (const ws of this.sockets("agent")) safeSend(ws, frame(eventType, payload));
       return new Response(null, { status: 204 });
     }
 
@@ -147,11 +185,11 @@ export class Room {
     // Beri tahu pendatang baru siapa saja yang sudah ada, dan beri tahu lawan bicaranya.
     const other = role === "agent" ? "controller" : "agent";
     const otherCount = this.sockets(other).length;
-    server.send(frame("PEER_PRESENCE", { role: other, online: otherCount > 0, count: otherCount }));
+    safeSend(server, frame("PEER_PRESENCE", { role: other, online: otherCount > 0, count: otherCount }));
     const mine = this.sockets(role).length;
     const joined = { role, online: true, count: mine };
     if (role === "agent") joined.deviceId = device;
-    for (const ws of this.sockets(other)) ws.send(frame("PEER_PRESENCE", joined));
+    for (const ws of this.sockets(other)) safeSend(ws, frame("PEER_PRESENCE", joined));
 
     return new Response(null, { status: 101, webSocket: client });
   }
@@ -165,7 +203,7 @@ export class Room {
     // Frame dari satu sisi diteruskan apa adanya ke sisi lawannya.
     const other = role === "agent" ? "controller" : "agent";
     for (const target of this.sockets(other)) {
-      try { target.send(message); } catch {}
+      safeSend(target, message);
     }
   }
 
@@ -190,7 +228,7 @@ export class Room {
       if (tag) { left.deviceId = tag.slice(4); left.online = false; }
     }
     for (const target of this.sockets(other)) {
-      try { target.send(frame("PEER_PRESENCE", left)); } catch {}
+      safeSend(target, frame("PEER_PRESENCE", left));
     }
   }
 }

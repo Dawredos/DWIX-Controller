@@ -10,8 +10,9 @@ import androidx.room.RoomDatabase
         CommandEntity::class,
         DeviceNotificationEntity::class,
         LocationPointEntity::class,
+        RemoteMediaEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 abstract class DwixDatabase : RoomDatabase() {
@@ -19,4 +20,5 @@ abstract class DwixDatabase : RoomDatabase() {
     abstract fun commandDao(): CommandDao
     abstract fun notificationDao(): NotificationDao
     abstract fun locationDao(): LocationDao
+    abstract fun remoteMediaDao(): RemoteMediaDao
 }

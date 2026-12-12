@@ -6,6 +6,7 @@ import com.dwixlabs.remotecontroller.core.database.ConnectionHistoryEntity
 import com.dwixlabs.remotecontroller.core.database.DeviceDao
 import com.dwixlabs.remotecontroller.core.database.LocationDao
 import com.dwixlabs.remotecontroller.core.database.NotificationDao
+import com.dwixlabs.remotecontroller.core.database.RemoteMediaDao
 import com.dwixlabs.remotecontroller.core.datastore.UserPreferencesDataStore
 import com.dwixlabs.remotecontroller.core.network.DwixWebSocketClient
 import com.dwixlabs.remotecontroller.core.network.WebSocketConnectionState
@@ -27,6 +28,7 @@ import com.dwixlabs.remotecontroller.domain.model.DeviceNotification
 import com.dwixlabs.remotecontroller.domain.model.LocalOperator
 import com.dwixlabs.remotecontroller.domain.model.MonitoringMode
 import com.dwixlabs.remotecontroller.domain.model.RemoteCommand
+import com.dwixlabs.remotecontroller.domain.model.RemoteMediaItem
 import com.dwixlabs.remotecontroller.domain.model.ThemePreference
 import com.dwixlabs.remotecontroller.domain.model.UserPreferences
 import com.dwixlabs.remotecontroller.domain.repository.AuthRepository
@@ -35,6 +37,7 @@ import com.dwixlabs.remotecontroller.domain.repository.DeviceRepository
 import com.dwixlabs.remotecontroller.domain.repository.LocationRepository
 import com.dwixlabs.remotecontroller.domain.repository.NotificationRepository
 import com.dwixlabs.remotecontroller.domain.repository.PreferencesRepository
+import com.dwixlabs.remotecontroller.domain.repository.RemoteMediaRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -219,6 +222,15 @@ class LocationRepositoryImpl @Inject constructor(
 
     override fun observeLocationHistory(deviceId: String): Flow<List<DeviceLocation>> =
         locationDao.observeHistory(deviceId).map { list -> list.map { it.toDomain() } }
+}
+
+@Singleton
+class RemoteMediaRepositoryImpl @Inject constructor(
+    private val remoteMediaDao: RemoteMediaDao,
+) : RemoteMediaRepository {
+
+    override fun observeMedia(deviceId: String): Flow<List<RemoteMediaItem>> =
+        remoteMediaDao.observeForDevice(deviceId).map { list -> list.map { it.toDomain() } }
 }
 
 @Singleton
