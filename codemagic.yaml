@@ -13,7 +13,7 @@ workflows:
       java: 17
       vars:
         # Alamat relay hasil `npx wrangler deploy` (folder relay/). Harus sama dengan DWIX Camera.
-        RELAY_URL: "https://dwix-relay.GANTI-NAMA-ANDA.workers.dev"
+        RELAY_URL: "https://dwix-camera.dtechhub-official.workers.dev"
         # PAIR_SECRET JANGAN ditulis di sini. Isi sebagai Secret variable di Codemagic UI
         # (Environment variables -> PAIR_SECRET, centang Secure), nilainya SAMA dengan DWIX Camera.
         # TURN (ExpressTURN) - ganti dengan nilai dari dashboard ExpressTURN
@@ -66,7 +66,7 @@ workflows:
       java: 17
       vars:
         # Alamat relay hasil `npx wrangler deploy` (folder relay/). Harus sama dengan DWIX Camera.
-        RELAY_URL: "https://dwix-relay.GANTI-NAMA-ANDA.workers.dev"
+        RELAY_URL: "https://dwix-camera.dtechhub-official.workers.dev"
         # PAIR_SECRET JANGAN ditulis di sini. Isi sebagai Secret variable di Codemagic UI
         # (Environment variables -> PAIR_SECRET, centang Secure), nilainya SAMA dengan DWIX Camera.
         TURN_URL: "free.expressturn.com:3478"
