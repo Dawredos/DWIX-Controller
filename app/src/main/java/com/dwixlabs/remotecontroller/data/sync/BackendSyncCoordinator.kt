@@ -308,6 +308,7 @@ class BackendSyncCoordinator @Inject constructor(
         if (device.authorizationState != AuthorizationState.AUTHORIZED.name) return
 
         val mediaKey = "${dto.deviceId}:${dto.mediaStoreId}"
+        val albumBucketId = dto.bucketId.ifBlank { dto.albumName.ifBlank { "default" } }
         val thumbnailPath = dto.thumbnailBase64?.takeIf { it.isNotBlank() }?.let { encoded ->
             runCatching {
                 val dir = File(context.filesDir, MEDIA_DIR).apply { mkdirs() }
@@ -321,6 +322,7 @@ class BackendSyncCoordinator @Inject constructor(
                 mediaKey = mediaKey,
                 deviceId = dto.deviceId,
                 mediaStoreId = dto.mediaStoreId,
+                bucketId = albumBucketId,
                 albumName = dto.albumName,
                 displayName = dto.displayName,
                 mimeType = dto.mimeType,
@@ -333,15 +335,15 @@ class BackendSyncCoordinator @Inject constructor(
                 receivedAt = System.currentTimeMillis(),
             ),
         )
-        // Batasi cache per perangkat: hapus berkas thumbnail yang tergeser, lalu barisnya.
-        remoteMediaDao.overflowThumbnailPaths(dto.deviceId, MAX_MEDIA_PER_DEVICE).forEach { path ->
+        // Batasi cache per album: hapus berkas thumbnail yang tergeser, lalu barisnya.
+        remoteMediaDao.overflowThumbnailPaths(dto.deviceId, albumBucketId, MAX_MEDIA_PER_ALBUM).forEach { path ->
             runCatching { File(path).delete() }
         }
-        remoteMediaDao.trim(dto.deviceId, MAX_MEDIA_PER_DEVICE)
+        remoteMediaDao.trim(dto.deviceId, albumBucketId, MAX_MEDIA_PER_ALBUM)
     }
 
     private companion object {
         const val MEDIA_DIR = "remote_media"
-        const val MAX_MEDIA_PER_DEVICE = 200
+        const val MAX_MEDIA_PER_ALBUM = 100
     }
 }

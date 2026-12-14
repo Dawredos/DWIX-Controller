@@ -12,7 +12,7 @@ import androidx.room.RoomDatabase
         LocationPointEntity::class,
         RemoteMediaEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 abstract class DwixDatabase : RoomDatabase() {

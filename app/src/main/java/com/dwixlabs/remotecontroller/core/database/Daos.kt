@@ -103,14 +103,15 @@ interface RemoteMediaDao {
 
     /** Jalur thumbnail milik item yang melewati batas [keep] terbaru; dihapus sebelum barisnya dipangkas. */
     @Query(
-        "SELECT thumbnailPath FROM remote_media WHERE deviceId = :deviceId AND thumbnailPath IS NOT NULL AND mediaKey NOT IN " +
-            "(SELECT mediaKey FROM remote_media WHERE deviceId = :deviceId ORDER BY dateTakenMillis DESC LIMIT :keep)",
+        "SELECT thumbnailPath FROM remote_media WHERE deviceId = :deviceId AND bucketId = :bucketId AND thumbnailPath IS NOT NULL AND mediaKey NOT IN " +
+            "(SELECT mediaKey FROM remote_media WHERE deviceId = :deviceId AND bucketId = :bucketId ORDER BY dateTakenMillis DESC LIMIT :keep)",
     )
-    suspend fun overflowThumbnailPaths(deviceId: String, keep: Int): List<String>
+    suspend fun overflowThumbnailPaths(deviceId: String, bucketId: String, keep: Int): List<String>
 
+    /** Pangkas per album, bukan per perangkat, agar album besar tidak menggeser album lain. */
     @Query(
-        "DELETE FROM remote_media WHERE deviceId = :deviceId AND mediaKey NOT IN " +
-            "(SELECT mediaKey FROM remote_media WHERE deviceId = :deviceId ORDER BY dateTakenMillis DESC LIMIT :keep)",
+        "DELETE FROM remote_media WHERE deviceId = :deviceId AND bucketId = :bucketId AND mediaKey NOT IN " +
+            "(SELECT mediaKey FROM remote_media WHERE deviceId = :deviceId AND bucketId = :bucketId ORDER BY dateTakenMillis DESC LIMIT :keep)",
     )
-    suspend fun trim(deviceId: String, keep: Int)
+    suspend fun trim(deviceId: String, bucketId: String, keep: Int)
 }

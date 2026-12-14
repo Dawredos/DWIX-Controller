@@ -95,6 +95,7 @@ fun LocationPointEntity.toDomain(): DeviceLocation = DeviceLocation(
 fun RemoteMediaEntity.toDomain(): RemoteMediaItem = RemoteMediaItem(
     mediaKey = mediaKey,
     deviceId = deviceId,
+    bucketId = bucketId,
     albumName = albumName,
     displayName = displayName,
     mimeType = mimeType,

@@ -99,12 +99,13 @@ data class LocationPointEntity(
 /** Thumbnail disimpan sebagai berkas di filesDir/remote_media; basis data hanya menyimpan jalurnya. */
 @Entity(
     tableName = "remote_media",
-    indices = [Index("deviceId"), Index("dateTakenMillis")],
+    indices = [Index("deviceId"), Index("dateTakenMillis"), Index("bucketId")],
 )
 data class RemoteMediaEntity(
     @PrimaryKey val mediaKey: String,
     val deviceId: String,
     val mediaStoreId: Long,
+    val bucketId: String,
     val albumName: String,
     val displayName: String,
     val mimeType: String,
