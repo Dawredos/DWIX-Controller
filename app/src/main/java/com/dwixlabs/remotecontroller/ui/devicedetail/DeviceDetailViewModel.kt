@@ -115,6 +115,17 @@ class DeviceDetailViewModel @Inject constructor(
         }
     }
 
+    fun startMicrophoneStream() {
+        viewModelScope.launch {
+            remoteSessionRepository.startMicrophoneStream(deviceId)
+                .onFailure { messageFlow.value = it.message }
+        }
+    }
+
+    fun setRemoteAudioMuted(muted: Boolean) {
+        remoteSessionRepository.setRemoteAudioMuted(muted)
+    }
+
     fun switchCameraLens(lens: CameraLens) {
         viewModelScope.launch {
             remoteSessionRepository.switchCameraLens(lens)

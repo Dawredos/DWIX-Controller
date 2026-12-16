@@ -48,6 +48,7 @@ import com.dwixlabs.remotecontroller.domain.model.CommandType
 import com.dwixlabs.remotecontroller.domain.model.Device
 import com.dwixlabs.remotecontroller.domain.model.DeviceNotification
 import com.dwixlabs.remotecontroller.ui.location.DeviceLocationTab
+import com.dwixlabs.remotecontroller.ui.streaming.LiveAudioTab
 import com.dwixlabs.remotecontroller.ui.streaming.RemoteCameraTab
 import com.dwixlabs.remotecontroller.ui.streaming.ScreenMirroringTab
 
@@ -58,6 +59,7 @@ private enum class DeviceDetailTab(val label: String) {
     GALLERY("Gallery"),
     SCREEN_MIRRORING("Screen Mirroring"),
     CAMERA("Camera"),
+    LIVE_AUDIO("Live Audio"),
     DEVICE_INFO("Device Information"),
 }
 
@@ -152,6 +154,13 @@ fun DeviceDetailScreen(
                         webRtcClient = viewModel.webRtcClient,
                         onStartCamera = viewModel::startCameraStream,
                         onSwitchLens = viewModel::switchCameraLens,
+                        onEndSession = viewModel::endMediaSession,
+                    )
+                    DeviceDetailTab.LIVE_AUDIO -> LiveAudioTab(
+                        deviceId = device.deviceId,
+                        session = uiState.mediaSession,
+                        onStartAudio = viewModel::startMicrophoneStream,
+                        onSetMuted = viewModel::setRemoteAudioMuted,
                         onEndSession = viewModel::endMediaSession,
                     )
                     DeviceDetailTab.DEVICE_INFO -> DeviceInfoTab(device = device)

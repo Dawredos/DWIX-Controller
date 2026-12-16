@@ -79,6 +79,18 @@ class RemoteSessionRepositoryImpl @Inject constructor(
         quality = quality,
     )
 
+    override suspend fun startMicrophoneStream(deviceId: String): Result<Unit> = startMediaSession(
+        deviceId = deviceId,
+        type = RemoteMediaSessionType.MICROPHONE,
+        lens = CameraLens.REAR, // tidak dipakai untuk audio, hanya nilai default DTO
+        quality = StreamQualityProfile.AUTO, // audio tidak memakai profil bitrate video
+    )
+
+    override fun setRemoteAudioMuted(muted: Boolean) {
+        webRtcClient.setRemoteAudioMuted(muted)
+        _sessionState.update { it.copy(isRemoteAudioMuted = muted) }
+    }
+
     private suspend fun startMediaSession(
         deviceId: String,
         type: RemoteMediaSessionType,
@@ -260,6 +272,10 @@ class RemoteSessionRepositoryImpl @Inject constructor(
         _sessionState.update { it.copy(hasRemoteVideoTrack = available) }
     }
 
+    override fun onRemoteAudioTrackChanged(available: Boolean) {
+        _sessionState.update { it.copy(hasRemoteAudioTrack = available, isRemoteAudioMuted = false) }
+    }
+
     override fun onError(message: String) {
         cleanupSession(WebRtcSessionStatus.FAILED, message)
     }
@@ -350,6 +366,8 @@ class RemoteSessionRepositoryImpl @Inject constructor(
             it.copy(
                 status = status,
                 hasRemoteVideoTrack = false,
+                hasRemoteAudioTrack = false,
+                isRemoteAudioMuted = false,
                 statusMessage = message,
             )
         }

@@ -74,7 +74,11 @@ interface RemoteSessionRepository {
         lens: CameraLens,
         quality: StreamQualityProfile,
     ): Result<Unit>
+    /** Minta live audio dari mikrofon DWIX Camera. Tidak ada video, hanya suara ruangan di sekitar perangkat itu. */
+    suspend fun startMicrophoneStream(deviceId: String): Result<Unit>
     suspend fun switchCameraLens(lens: CameraLens): Result<Unit>
     suspend fun updateQuality(quality: StreamQualityProfile): Result<Unit>
+    /** Mute/unmute speaker lokal untuk live audio yang sedang diterima; tidak mengirim apa pun ke Agent. */
+    fun setRemoteAudioMuted(muted: Boolean)
     suspend fun endSession(reason: String = "USER_ENDED"): Result<Unit>
 }

@@ -51,6 +51,8 @@ data class RemoteMediaSession(
     val activeCameraLens: CameraLens = CameraLens.REAR,
     val startedAtMillis: Long? = null,
     val hasRemoteVideoTrack: Boolean = false,
+    val hasRemoteAudioTrack: Boolean = false,
+    val isRemoteAudioMuted: Boolean = false,
     val stats: WebRtcStatsSnapshot = WebRtcStatsSnapshot(),
     val statusMessage: String? = null,
 )

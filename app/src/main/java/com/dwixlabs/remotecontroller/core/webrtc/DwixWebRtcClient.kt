@@ -1,11 +1,13 @@
 package com.dwixlabs.remotecontroller.core.webrtc
 
 import android.content.Context
+import android.media.AudioManager
 import com.dwixlabs.remotecontroller.BuildConfig
 import com.dwixlabs.remotecontroller.core.network.protocol.IceServerDto
 import com.dwixlabs.remotecontroller.core.network.protocol.RelayProtocol
 import com.dwixlabs.remotecontroller.domain.model.WebRtcStatsSnapshot
 import dagger.hilt.android.qualifiers.ApplicationContext
+import org.webrtc.AudioTrack
 import org.webrtc.DataChannel
 import org.webrtc.DefaultVideoDecoderFactory
 import org.webrtc.DefaultVideoEncoderFactory
@@ -32,6 +34,7 @@ class DwixWebRtcClient @Inject constructor(
         fun onLocalIceCandidate(candidate: IceCandidate)
         fun onIceConnectionStateChanged(state: PeerConnection.IceConnectionState)
         fun onRemoteVideoTrackChanged(available: Boolean)
+        fun onRemoteAudioTrackChanged(available: Boolean)
         fun onError(message: String)
     }
 
@@ -39,7 +42,11 @@ class DwixWebRtcClient @Inject constructor(
     private var peerConnectionFactory: PeerConnectionFactory? = null
     private var peerConnection: PeerConnection? = null
     private var remoteVideoTrack: VideoTrack? = null
+    private var remoteAudioTrack: AudioTrack? = null
     private var attachedRenderer: SurfaceViewRenderer? = null
+    private val audioManager: AudioManager? by lazy { context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager }
+    private var previousAudioMode: Int? = null
+    private var previousSpeakerphoneOn: Boolean? = null
     private var listener: Listener? = null
     private var previousBytesReceived: Long = 0L
     private var previousStatsTimestampMs: Long = 0L
@@ -53,6 +60,7 @@ class DwixWebRtcClient @Inject constructor(
 
     fun startPeerConnection(iceServersDto: List<IceServerDto>) {
         releasePeerConnection()
+        enableLiveAudioPlaybackRouting()
         val factory = getOrCreateFactory()
         val rtcIceServers = if (iceServersDto.isEmpty()) {
             buildList {
@@ -108,12 +116,19 @@ class DwixWebRtcClient @Inject constructor(
                 override fun onRenegotiationNeeded() = Unit
 
                 override fun onAddTrack(receiver: RtpReceiver?, mediaStreams: Array<out MediaStream>?) {
-                    val track = receiver?.track() as? VideoTrack ?: return
-                    remoteVideoTrack = track
-                    attachedRenderer?.let { renderer ->
-                        track.addSink(renderer)
+                    when (val track = receiver?.track()) {
+                        is VideoTrack -> {
+                            remoteVideoTrack = track
+                            attachedRenderer?.let { renderer -> track.addSink(renderer) }
+                            listener?.onRemoteVideoTrackChanged(true)
+                        }
+                        is AudioTrack -> {
+                            remoteAudioTrack = track
+                            track.setEnabled(true)
+                            listener?.onRemoteAudioTrackChanged(true)
+                        }
+                        else -> Unit
                     }
-                    listener?.onRemoteVideoTrackChanged(true)
                 }
             },
         )
@@ -202,6 +217,11 @@ class DwixWebRtcClient @Inject constructor(
                             packetsReceived = (stats.members["packetsReceived"] as? Number)?.toLong() ?: 0L
                             width = (stats.members["frameWidth"] as? Number)?.toInt() ?: 0
                             height = (stats.members["frameHeight"] as? Number)?.toInt() ?: 0
+                        } else if (kind == "audio" && remoteVideoTrack == null) {
+                            // Sesi audio-only (live mic): tidak ada dimensi/fps, tapi tetap tampilkan bitrate & packet loss.
+                            bytesReceived = (stats.members["bytesReceived"] as? Number)?.toLong() ?: 0L
+                            packetsLost = (stats.members["packetsLost"] as? Number)?.toLong() ?: 0L
+                            packetsReceived = (stats.members["packetsReceived"] as? Number)?.toLong() ?: 0L
                         }
                     }
                     "candidate-pair" -> {
@@ -240,21 +260,49 @@ class DwixWebRtcClient @Inject constructor(
                     fps = fps,
                     rttMs = rttMs,
                     packetLossPercent = lossPct,
-                    resolution = if (width > 0 && height > 0) "${width}x${height}" else "Negotiating",
+                    resolution = when {
+                        width > 0 && height > 0 -> "${width}x${height}"
+                        remoteVideoTrack == null && remoteAudioTrack != null -> "Audio only"
+                        else -> "Negotiating"
+                    },
                     connectionQuality = quality,
                 ),
             )
         }
     }
 
+    /** Mute/unmute pemutaran audio live di speaker HP Controller. Tidak memengaruhi mic di sisi DWIX Camera. */
+    fun setRemoteAudioMuted(muted: Boolean) {
+        remoteAudioTrack?.setEnabled(!muted)
+    }
+
     fun releasePeerConnection() {
         attachedRenderer?.let { remoteVideoTrack?.removeSink(it) }
         remoteVideoTrack = null
+        remoteAudioTrack = null
         previousBytesReceived = 0L
         previousStatsTimestampMs = 0L
         peerConnection?.close()
         peerConnection?.dispose()
         peerConnection = null
+        restoreAudioPlaybackRouting()
+    }
+
+    /** Live audio dari baby monitor harus terdengar jelas lewat speaker, bukan earpiece seperti panggilan telepon biasa. */
+    private fun enableLiveAudioPlaybackRouting() {
+        val manager = audioManager ?: return
+        if (previousAudioMode == null) previousAudioMode = manager.mode
+        if (previousSpeakerphoneOn == null) previousSpeakerphoneOn = manager.isSpeakerphoneOn
+        manager.mode = AudioManager.MODE_NORMAL
+        manager.isSpeakerphoneOn = true
+    }
+
+    private fun restoreAudioPlaybackRouting() {
+        val manager = audioManager ?: return
+        previousAudioMode?.let { manager.mode = it }
+        previousSpeakerphoneOn?.let { manager.isSpeakerphoneOn = it }
+        previousAudioMode = null
+        previousSpeakerphoneOn = null
     }
 
     private fun getOrCreateEglBase(): EglBase {
