@@ -22,6 +22,7 @@ import org.webrtc.SdpObserver
 import org.webrtc.SessionDescription
 import org.webrtc.SurfaceViewRenderer
 import org.webrtc.VideoTrack
+import java.util.concurrent.Executors
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -48,6 +49,12 @@ class DwixWebRtcClient @Inject constructor(
     private var previousAudioMode: Int? = null
     private var previousSpeakerphoneOn: Boolean? = null
     private var listener: Listener? = null
+
+    // Setiap PeerConnection punya "generasi". Callback dari PeerConnection lama (mis. CLOSED setelah close())
+    // diabaikan supaya tidak menghapus/menutup sesi baru atau memicu cleanup berulang.
+    @Volatile private var generation = 0
+    // close()/dispose() TIDAK boleh dijalankan di thread callback WebRTC sendiri (native crash), jadi dipindah ke sini.
+    private val releaseExecutor = Executors.newSingleThreadExecutor()
     private var previousBytesReceived: Long = 0L
     private var previousStatsTimestampMs: Long = 0L
 
@@ -60,6 +67,7 @@ class DwixWebRtcClient @Inject constructor(
 
     fun startPeerConnection(iceServersDto: List<IceServerDto>) {
         releasePeerConnection()
+        val myGeneration = ++generation
         enableLiveAudioPlaybackRouting()
         val factory = getOrCreateFactory()
         val rtcIceServers = if (iceServersDto.isEmpty()) {
@@ -95,6 +103,7 @@ class DwixWebRtcClient @Inject constructor(
                 override fun onSignalingChange(newState: PeerConnection.SignalingState?) = Unit
 
                 override fun onIceConnectionChange(newState: PeerConnection.IceConnectionState?) {
+                    if (myGeneration != generation) return
                     if (newState != null) {
                         listener?.onIceConnectionStateChanged(newState)
                     }
@@ -104,6 +113,7 @@ class DwixWebRtcClient @Inject constructor(
                 override fun onIceGatheringChange(newState: PeerConnection.IceGatheringState?) = Unit
 
                 override fun onIceCandidate(candidate: IceCandidate?) {
+                    if (myGeneration != generation) return
                     if (candidate != null) {
                         listener?.onLocalIceCandidate(candidate)
                     }
@@ -116,6 +126,7 @@ class DwixWebRtcClient @Inject constructor(
                 override fun onRenegotiationNeeded() = Unit
 
                 override fun onAddTrack(receiver: RtpReceiver?, mediaStreams: Array<out MediaStream>?) {
+                    if (myGeneration != generation) return
                     when (val track = receiver?.track()) {
                         is VideoTrack -> {
                             remoteVideoTrack = track
@@ -277,15 +288,21 @@ class DwixWebRtcClient @Inject constructor(
     }
 
     fun releasePeerConnection() {
-        attachedRenderer?.let { remoteVideoTrack?.removeSink(it) }
+        generation++ // mulai sekarang semua callback dari PeerConnection ini diabaikan
+        val pc = peerConnection
+        peerConnection = null
+        attachedRenderer?.let { renderer -> runCatching { remoteVideoTrack?.removeSink(renderer) } }
         remoteVideoTrack = null
         remoteAudioTrack = null
         previousBytesReceived = 0L
         previousStatsTimestampMs = 0L
-        peerConnection?.close()
-        peerConnection?.dispose()
-        peerConnection = null
         restoreAudioPlaybackRouting()
+        if (pc != null) {
+            releaseExecutor.execute {
+                runCatching { pc.close() }
+                runCatching { pc.dispose() }
+            }
+        }
     }
 
     /** Live audio dari baby monitor harus terdengar jelas lewat speaker, bukan earpiece seperti panggilan telepon biasa. */
