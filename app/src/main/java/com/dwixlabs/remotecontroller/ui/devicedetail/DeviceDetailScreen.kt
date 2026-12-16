@@ -15,6 +15,7 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.MarkEmailRead
+import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material3.Card
@@ -54,12 +55,12 @@ import com.dwixlabs.remotecontroller.ui.streaming.ScreenMirroringTab
 
 private enum class DeviceDetailTab(val label: String) {
     OVERVIEW("Overview"),
+    LIVE_AUDIO("Live Audio"),
     NOTIFICATIONS("Notifications"),
     LOCATION("Location"),
     GALLERY("Gallery"),
     SCREEN_MIRRORING("Screen Mirroring"),
     CAMERA("Camera"),
-    LIVE_AUDIO("Live Audio"),
     DEVICE_INFO("Device Information"),
 }
 
@@ -124,6 +125,7 @@ fun DeviceDetailScreen(
                         device = device,
                         commandCount = uiState.commands.size,
                         onQueueCommand = viewModel::queueCommand,
+                        onOpenLiveAudio = { selectedTabIndex = DeviceDetailTab.LIVE_AUDIO.ordinal },
                     )
                     DeviceDetailTab.NOTIFICATIONS -> DeviceNotificationsTab(
                         notifications = uiState.notifications,
@@ -175,6 +177,7 @@ private fun OverviewTab(
     device: Device,
     commandCount: Int,
     onQueueCommand: (CommandType) -> Unit,
+    onOpenLiveAudio: () -> Unit,
 ) {
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
@@ -208,6 +211,10 @@ private fun OverviewTab(
                         FilledTonalButton(onClick = { onQueueCommand(CommandType.REQUEST_LOCATION) }) {
                             Icon(Icons.Outlined.LocationOn, contentDescription = null, modifier = Modifier.padding(end = 6.dp))
                             Text("Location")
+                        }
+                        FilledTonalButton(onClick = onOpenLiveAudio) {
+                            Icon(Icons.Outlined.Mic, contentDescription = null, modifier = Modifier.padding(end = 6.dp))
+                            Text("Dengar")
                         }
                     }
                 }
