@@ -48,13 +48,16 @@ import com.dwixlabs.remotecontroller.domain.model.CommandType
 import com.dwixlabs.remotecontroller.domain.model.Device
 import com.dwixlabs.remotecontroller.domain.model.DeviceNotification
 import com.dwixlabs.remotecontroller.ui.location.DeviceLocationTab
+import com.dwixlabs.remotecontroller.ui.streaming.LiveAudioTab
 import com.dwixlabs.remotecontroller.ui.streaming.RemoteCameraTab
 import com.dwixlabs.remotecontroller.ui.streaming.ScreenMirroringTab
 
 private enum class DeviceDetailTab(val label: String) {
     OVERVIEW("Overview"),
+    LIVE_AUDIO("Live Audio"),
     NOTIFICATIONS("Notifications"),
     LOCATION("Location"),
+    GALLERY("Gallery"),
     SCREEN_MIRRORING("Screen Mirroring"),
     CAMERA("Camera"),
     DEVICE_INFO("Device Information"),
@@ -133,6 +136,10 @@ fun DeviceDetailScreen(
                         locationHistory = uiState.locationHistory,
                         onRefreshLocation = { viewModel.queueCommand(CommandType.REQUEST_LOCATION) },
                     )
+                    DeviceDetailTab.GALLERY -> DeviceGalleryTab(
+                        media = uiState.media,
+                        onRequestSync = { viewModel.queueCommand(CommandType.SYNC_GALLERY) },
+                    )
                     DeviceDetailTab.SCREEN_MIRRORING -> ScreenMirroringTab(
                         deviceId = device.deviceId,
                         session = uiState.mediaSession,
@@ -147,6 +154,13 @@ fun DeviceDetailScreen(
                         webRtcClient = viewModel.webRtcClient,
                         onStartCamera = viewModel::startCameraStream,
                         onSwitchLens = viewModel::switchCameraLens,
+                        onEndSession = viewModel::endMediaSession,
+                    )
+                    DeviceDetailTab.LIVE_AUDIO -> LiveAudioTab(
+                        deviceId = device.deviceId,
+                        session = uiState.mediaSession,
+                        onStartAudio = viewModel::startMicrophoneStream,
+                        onSetMuted = viewModel::setRemoteAudioMuted,
                         onEndSession = viewModel::endMediaSession,
                     )
                     DeviceDetailTab.DEVICE_INFO -> DeviceInfoTab(device = device)
