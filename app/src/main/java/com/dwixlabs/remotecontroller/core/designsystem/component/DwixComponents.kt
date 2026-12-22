@@ -230,12 +230,14 @@ fun DeviceSummaryCard(
 ) {
     val statusColor = when {
         device.authorizationState == AuthorizationState.REVOKED -> DwixRed
+        device.authorizationState == AuthorizationState.PAUSED -> DwixSlateMuted
         device.requiresAttention -> DwixAmber
         device.isOnline -> DwixEmerald
         else -> DwixSlateMuted
     }
     val statusLabel = when {
         device.authorizationState == AuthorizationState.REVOKED -> "Revoked"
+        device.authorizationState == AuthorizationState.PAUSED -> "Paused"
         device.requiresAttention -> "Attention"
         device.isOnline -> "Online"
         else -> "Offline"

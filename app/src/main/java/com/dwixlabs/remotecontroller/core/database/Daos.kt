@@ -32,11 +32,17 @@ interface DeviceDao {
     @Query("UPDATE devices SET isOnline = 0 WHERE deviceId = :deviceId")
     suspend fun markOffline(deviceId: String)
 
+    @Query("DELETE FROM devices WHERE deviceId = :deviceId")
+    suspend fun deleteDevice(deviceId: String)
+
     @Query("SELECT * FROM connection_history WHERE deviceId = :deviceId ORDER BY timestamp DESC")
     fun observeConnectionHistory(deviceId: String): Flow<List<ConnectionHistoryEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertConnectionEvent(entry: ConnectionHistoryEntity)
+
+    @Query("DELETE FROM connection_history WHERE deviceId = :deviceId")
+    suspend fun deleteConnectionHistory(deviceId: String)
 }
 
 @Dao

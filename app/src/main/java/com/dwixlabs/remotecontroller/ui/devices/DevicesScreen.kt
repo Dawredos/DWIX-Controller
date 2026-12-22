@@ -15,13 +15,17 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Devices
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.PauseCircleOutline
+import androidx.compose.material.icons.outlined.PlayCircleOutline
 import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -84,6 +88,7 @@ fun DevicesScreen(
 
     var renameTarget by remember { mutableStateOf<Device?>(null) }
     var revokeTarget by remember { mutableStateOf<Device?>(null) }
+    var deleteTarget by remember { mutableStateOf<Device?>(null) }
 
     LaunchedEffect(uiState.feedbackMessage, uiState.errorMessage) {
         val msg = uiState.errorMessage ?: uiState.feedbackMessage
@@ -153,6 +158,21 @@ fun DevicesScreen(
                                 IconButton(onClick = { viewModel.openConnectionHistory(device) }) {
                                     Icon(Icons.Outlined.History, contentDescription = "Connection history")
                                 }
+                                if (device.authorizationState == AuthorizationState.PAUSED) {
+                                    IconButton(onClick = { viewModel.resumeDevice(device.deviceId) }) {
+                                        Icon(
+                                            Icons.Outlined.PlayCircleOutline,
+                                            contentDescription = "Resume device",
+                                        )
+                                    }
+                                } else if (device.authorizationState != AuthorizationState.REVOKED) {
+                                    IconButton(onClick = { viewModel.pauseDevice(device.deviceId) }) {
+                                        Icon(
+                                            Icons.Outlined.PauseCircleOutline,
+                                            contentDescription = "Pause device",
+                                        )
+                                    }
+                                }
                                 if (device.authorizationState != AuthorizationState.REVOKED) {
                                     IconButton(onClick = { revokeTarget = device }) {
                                         Icon(
@@ -161,6 +181,13 @@ fun DevicesScreen(
                                             tint = MaterialTheme.colorScheme.error,
                                         )
                                     }
+                                }
+                                IconButton(onClick = { deleteTarget = device }) {
+                                    Icon(
+                                        Icons.Outlined.DeleteForever,
+                                        contentDescription = "Delete device",
+                                        tint = MaterialTheme.colorScheme.error,
+                                    )
                                 }
                             }
                         }
@@ -202,6 +229,35 @@ fun DevicesScreen(
             },
             dismissButton = {
                 TextButton(onClick = { revokeTarget = null }) {
+                    Text("Cancel")
+                }
+            },
+        )
+    }
+
+    deleteTarget?.let { target ->
+        AlertDialog(
+            onDismissRequest = { deleteTarget = null },
+            title = { Text("Hapus perangkat ini?") },
+            text = {
+                Text(
+                    "${target.displayName} dan riwayat koneksinya akan dihapus permanen dari Controller ini. " +
+                        "Tindakan ini tidak bisa dibatalkan; perangkat harus terpasang ulang (muncul otomatis via relay) untuk tampil kembali.",
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.deleteDevice(target.deviceId)
+                        deleteTarget = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                ) {
+                    Text("Hapus")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteTarget = null }) {
                     Text("Cancel")
                 }
             },

@@ -29,6 +29,15 @@ interface DeviceRepository {
     fun observeConnectionHistory(deviceId: String): Flow<List<ConnectionHistoryEntry>>
     suspend fun renameDevice(deviceId: String, customName: String): Result<Unit>
     suspend fun revokeDevice(deviceId: String): Result<Unit>
+
+    /** Menjeda perangkat: koneksi/pairing tetap ada, tapi perintah & sinkronisasi dihentikan sementara. */
+    suspend fun pauseDevice(deviceId: String): Result<Unit>
+
+    /** Melanjutkan kembali perangkat yang sebelumnya dijeda. */
+    suspend fun resumeDevice(deviceId: String): Result<Unit>
+
+    /** Menghapus permanen catatan perangkat (dan riwayat koneksinya) dari Controller ini. Tidak bisa dibatalkan. */
+    suspend fun deleteDevice(deviceId: String): Result<Unit>
 }
 
 interface CommandRepository {

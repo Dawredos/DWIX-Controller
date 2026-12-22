@@ -96,6 +96,49 @@ class DeviceRepositoryImpl @Inject constructor(
         )
         return Result.success(Unit)
     }
+
+    /** Menjeda perangkat yang sudah terpasang/terhubung: pairing tetap ada, tapi perintah & sinkronisasi berhenti sementara. */
+    override suspend fun pauseDevice(deviceId: String): Result<Unit> {
+        val device = deviceDao.getDevice(deviceId)
+            ?: return Result.failure(IllegalArgumentException("Device not found."))
+        deviceDao.updateAuthorizationState(deviceId, AuthorizationState.PAUSED.name)
+        deviceDao.insertConnectionEvent(
+            ConnectionHistoryEntity(
+                eventId = UUID.randomUUID().toString(),
+                deviceId = device.deviceId,
+                eventType = ConnectionEventType.PAUSED.name,
+                summary = "Device paused from this Controller.",
+                timestamp = System.currentTimeMillis(),
+            ),
+        )
+        return Result.success(Unit)
+    }
+
+    /** Melanjutkan kembali perangkat yang sebelumnya dijeda. */
+    override suspend fun resumeDevice(deviceId: String): Result<Unit> {
+        val device = deviceDao.getDevice(deviceId)
+            ?: return Result.failure(IllegalArgumentException("Device not found."))
+        deviceDao.updateAuthorizationState(deviceId, AuthorizationState.AUTHORIZED.name)
+        deviceDao.insertConnectionEvent(
+            ConnectionHistoryEntity(
+                eventId = UUID.randomUUID().toString(),
+                deviceId = device.deviceId,
+                eventType = ConnectionEventType.RESUMED.name,
+                summary = "Device resumed from this Controller.",
+                timestamp = System.currentTimeMillis(),
+            ),
+        )
+        return Result.success(Unit)
+    }
+
+    /** Menghapus permanen catatan perangkat (dan riwayat koneksinya) dari Controller ini. Tidak bisa dibatalkan; perangkat harus dipasangkan ulang untuk muncul lagi. */
+    override suspend fun deleteDevice(deviceId: String): Result<Unit> {
+        deviceDao.getDevice(deviceId)
+            ?: return Result.failure(IllegalArgumentException("Device not found."))
+        deviceDao.deleteConnectionHistory(deviceId)
+        deviceDao.deleteDevice(deviceId)
+        return Result.success(Unit)
+    }
 }
 
 @Singleton

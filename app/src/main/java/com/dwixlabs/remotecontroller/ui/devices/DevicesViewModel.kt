@@ -114,6 +114,48 @@ class DevicesViewModel @Inject constructor(
         }
     }
 
+    /** Jeda perangkat yang sudah terhubung/terpairing: pairing tetap ada, perintah & sync berhenti sementara. */
+    fun pauseDevice(deviceId: String) {
+        viewModelScope.launch {
+            deviceRepository.pauseDevice(deviceId).fold(
+                onSuccess = {
+                    localControls.update { it.copy(feedbackMessage = "Perangkat dijeda.", errorMessage = null) }
+                },
+                onFailure = { error ->
+                    localControls.update { it.copy(errorMessage = error.message) }
+                },
+            )
+        }
+    }
+
+    /** Lanjutkan kembali perangkat yang sebelumnya dijeda. */
+    fun resumeDevice(deviceId: String) {
+        viewModelScope.launch {
+            deviceRepository.resumeDevice(deviceId).fold(
+                onSuccess = {
+                    localControls.update { it.copy(feedbackMessage = "Perangkat dilanjutkan.", errorMessage = null) }
+                },
+                onFailure = { error ->
+                    localControls.update { it.copy(errorMessage = error.message) }
+                },
+            )
+        }
+    }
+
+    /** Hapus permanen perangkat ini dari Controller. Perangkat harus dipasangkan ulang untuk muncul lagi. */
+    fun deleteDevice(deviceId: String) {
+        viewModelScope.launch {
+            deviceRepository.deleteDevice(deviceId).fold(
+                onSuccess = {
+                    localControls.update { it.copy(feedbackMessage = "Perangkat dihapus.", errorMessage = null) }
+                },
+                onFailure = { error ->
+                    localControls.update { it.copy(errorMessage = error.message) }
+                },
+            )
+        }
+    }
+
     fun openConnectionHistory(device: Device) {
         historyDeviceFlow.value = device
     }

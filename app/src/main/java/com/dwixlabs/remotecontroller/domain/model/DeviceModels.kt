@@ -3,6 +3,7 @@ package com.dwixlabs.remotecontroller.domain.model
 enum class AuthorizationState {
     AUTHORIZED,
     PENDING,
+    PAUSED,
     REVOKED,
 }
 
@@ -108,6 +109,8 @@ enum class ConnectionEventType {
     OFFLINE,
     SYNCED,
     REVOKED,
+    PAUSED,
+    RESUMED,
     ATTENTION_RAISED,
 }
 
