@@ -1,6 +1,8 @@
 package com.dwixlabs.remotecontroller
 
 import android.Manifest
+import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -26,6 +28,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -65,24 +68,58 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var preferencesRepository: PreferencesRepository
 
+    private val pendingDeviceId = mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        readOpenDeviceRequest(intent)
         setContent {
             val prefs by preferencesRepository.preferences.collectAsStateWithLifecycle(
                 initialValue = com.dwixlabs.remotecontroller.domain.model.UserPreferences(),
             )
             // Tanpa login dan tanpa pairing manual: langsung masuk ke aplikasi.
             DwixTheme(themePreference = prefs.themePreference) {
-                DwixControllerShell()
+                DwixControllerShell(
+                    openDeviceId = pendingDeviceId.value,
+                    onOpenDeviceHandled = { pendingDeviceId.value = null },
+                )
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        readOpenDeviceRequest(intent)
+    }
+
+    private fun readOpenDeviceRequest(intent: Intent?) {
+        if (intent?.action == ACTION_OPEN_DEVICE) {
+            pendingDeviceId.value = intent.getStringExtra(EXTRA_DEVICE_ID)?.takeIf { it.isNotBlank() }
+        }
+    }
+
+    companion object {
+        const val ACTION_OPEN_DEVICE = "com.dwixlabs.remotecontroller.action.OPEN_DEVICE"
+        const val EXTRA_DEVICE_ID = "device_id"
+
+        /** Intent untuk membuka detail perangkat (dipakai notifikasi "perangkat online"). */
+        fun openDeviceIntent(context: Context, deviceId: String): Intent =
+            Intent(context, MainActivity::class.java).apply {
+                action = ACTION_OPEN_DEVICE
+                putExtra(EXTRA_DEVICE_ID, deviceId)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DwixControllerShell() {
+private fun DwixControllerShell(
+    openDeviceId: String? = null,
+    onOpenDeviceHandled: () -> Unit = {},
+) {
     val navController = rememberNavController()
     val context = LocalContext.current
 
@@ -228,6 +265,14 @@ private fun DwixControllerShell() {
                     }
                 }
             }
+        }
+    }
+
+    // Notifikasi "perangkat online" membuka layar detail perangkat tersebut.
+    LaunchedEffect(openDeviceId) {
+        if (openDeviceId != null) {
+            navController.navigate(DwixRoutes.deviceDetail(openDeviceId)) { launchSingleTop = true }
+            onOpenDeviceHandled()
         }
     }
 }

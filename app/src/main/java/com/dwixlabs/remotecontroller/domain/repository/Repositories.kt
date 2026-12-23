@@ -73,6 +73,8 @@ interface PreferencesRepository {
     suspend fun setMonitoringMode(mode: MonitoringMode)
     suspend fun setSilentStatusNotifications(enabled: Boolean)
     suspend fun setAttentionAlertsEnabled(enabled: Boolean)
+    suspend fun setDeviceOnlineAlertsEnabled(enabled: Boolean)
+    suspend fun setAutoOpenOnDeviceOnline(enabled: Boolean)
 }
 
 interface RemoteSessionRepository {

@@ -5,6 +5,16 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -91,6 +101,18 @@ class SettingsViewModel @Inject constructor(
     fun setAttentionAlertsEnabled(enabled: Boolean) {
         viewModelScope.launch { preferencesRepository.setAttentionAlertsEnabled(enabled) }
     }
+
+    fun setDeviceOnlineAlertsEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            preferencesRepository.setDeviceOnlineAlertsEnabled(enabled)
+            // Buka-otomatis hanya bermakna jika pemantauan latar belakang aktif.
+            if (!enabled) preferencesRepository.setAutoOpenOnDeviceOnline(false)
+        }
+    }
+
+    fun setAutoOpenOnDeviceOnline(enabled: Boolean) {
+        viewModelScope.launch { preferencesRepository.setAutoOpenOnDeviceOnline(enabled) }
+    }
 }
 
 @Composable
@@ -100,6 +122,21 @@ fun SettingsScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val prefs = uiState.preferences
+    val context = LocalContext.current
+
+    var overlayGranted by remember { mutableStateOf(Settings.canDrawOverlays(context)) }
+    LifecycleResumeEffect(Unit) {
+        overlayGranted = Settings.canDrawOverlays(context)
+        onPauseOrDispose { }
+    }
+    // Setelah pengguna memberi izin overlay dari layar sistem, aktifkan buka-otomatis yang tadi diminta.
+    var autoOpenRequested by remember { mutableStateOf(false) }
+    LaunchedEffect(overlayGranted, autoOpenRequested) {
+        if (overlayGranted && autoOpenRequested) {
+            viewModel.setAutoOpenOnDeviceOnline(true)
+            autoOpenRequested = false
+        }
+    }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -196,6 +233,81 @@ fun SettingsScreen(
                         checked = prefs.attentionAlertsEnabled,
                         onCheckedChange = viewModel::setAttentionAlertsEnabled,
                     )
+                }
+            }
+        }
+
+        item {
+            SettingsCard(title = "Perangkat Online") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Notifikasi realtime", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            "Beri tahu saat DWIX Camera menjadi aktif, juga ketika aplikasi di latar belakang. " +
+                                "Koneksi dijaga lewat notifikasi tetap, jadi pemakaian baterai sedikit lebih tinggi.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = prefs.deviceOnlineAlertsEnabled,
+                        onCheckedChange = viewModel::setDeviceOnlineAlertsEnabled,
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Buka aplikasi otomatis", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            if (overlayGranted) {
+                                "Aplikasi langsung terbuka saat ada perangkat online."
+                            } else {
+                                "Butuh izin \"Tampil di atas aplikasi lain\"."
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = prefs.autoOpenOnDeviceOnline && overlayGranted,
+                        enabled = prefs.deviceOnlineAlertsEnabled,
+                        onCheckedChange = { wantOn ->
+                            if (!wantOn) {
+                                viewModel.setAutoOpenOnDeviceOnline(false)
+                            } else if (overlayGranted) {
+                                viewModel.setAutoOpenOnDeviceOnline(true)
+                            } else {
+                                autoOpenRequested = true
+                                context.startActivity(
+                                    Intent(
+                                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                        Uri.parse("package:${context.packageName}"),
+                                    ),
+                                )
+                            }
+                        },
+                    )
+                }
+                if (prefs.deviceOnlineAlertsEnabled) {
+                    Text(
+                        "Agar tetap tersambung saat layar mati, izinkan aplikasi berjalan tanpa pembatasan baterai.",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                        },
+                    ) {
+                        Text("Pengaturan baterai")
+                    }
                 }
             }
         }

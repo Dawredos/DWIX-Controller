@@ -87,11 +87,32 @@ class DwixApplication : Application() {
             description = getString(R.string.channel_alerts_desc)
         }
 
-        manager.createNotificationChannels(listOf(silentStatusChannel, alertsChannel))
+        val onlineChannel = NotificationChannel(
+            CHANNEL_DEVICE_ONLINE,
+            getString(R.string.channel_online_name),
+            NotificationManager.IMPORTANCE_HIGH,
+        ).apply {
+            description = getString(R.string.channel_online_desc)
+        }
+
+        val watchChannel = NotificationChannel(
+            CHANNEL_WATCH,
+            getString(R.string.channel_watch_name),
+            NotificationManager.IMPORTANCE_LOW,
+        ).apply {
+            description = getString(R.string.channel_watch_desc)
+            setSound(null, null)
+            enableVibration(false)
+            setShowBadge(false)
+        }
+
+        manager.createNotificationChannels(listOf(silentStatusChannel, alertsChannel, onlineChannel, watchChannel))
     }
 
     companion object {
         const val CHANNEL_STATUS_UPDATES = "dwix_silent_status"
         const val CHANNEL_DEVICE_ALERTS = "dwix_device_alerts"
+        const val CHANNEL_DEVICE_ONLINE = "dwix_device_online"
+        const val CHANNEL_WATCH = "dwix_watch"
     }
 }

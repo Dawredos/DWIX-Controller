@@ -6,4 +6,10 @@
     <string name="channel_status_desc">Silent status updates for paired DWIX Remote Agent devices</string>
     <string name="channel_alerts_name">Device Attention Alerts</string>
     <string name="channel_alerts_desc">Important security, pairing, or battery alerts from paired devices</string>
+    <string name="channel_online_name">Device Online</string>
+    <string name="channel_online_desc">Pemberitahuan realtime saat DWIX Camera menjadi aktif</string>
+    <string name="channel_watch_name">Pemantauan Perangkat</string>
+    <string name="channel_watch_desc">Notifikasi tetap agar koneksi relay terjaga di latar belakang</string>
+    <string name="watch_title">DWIX Controller aktif</string>
+    <string name="watch_text">Memantau perangkat yang online</string>
 </resources>

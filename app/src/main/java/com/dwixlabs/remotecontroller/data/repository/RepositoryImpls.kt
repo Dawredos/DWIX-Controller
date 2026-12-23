@@ -294,4 +294,10 @@ class PreferencesRepositoryImpl @Inject constructor(
 
     override suspend fun setAttentionAlertsEnabled(enabled: Boolean) =
         dataStore.setAttentionAlertsEnabled(enabled)
+
+    override suspend fun setDeviceOnlineAlertsEnabled(enabled: Boolean) =
+        dataStore.setDeviceOnlineAlertsEnabled(enabled)
+
+    override suspend fun setAutoOpenOnDeviceOnline(enabled: Boolean) =
+        dataStore.setAutoOpenOnDeviceOnline(enabled)
 }

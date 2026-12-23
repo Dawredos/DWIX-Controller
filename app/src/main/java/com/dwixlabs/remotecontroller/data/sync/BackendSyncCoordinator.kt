@@ -20,15 +20,19 @@ import com.dwixlabs.remotecontroller.core.network.protocol.GalleryMediaMetadataD
 import com.dwixlabs.remotecontroller.core.network.protocol.LocationUpdateDto
 import com.dwixlabs.remotecontroller.core.network.protocol.NotificationSyncDto
 import com.dwixlabs.remotecontroller.core.network.protocol.PeerPresenceDto
+import com.dwixlabs.remotecontroller.core.notification.DeviceOnlineNotifier
+import com.dwixlabs.remotecontroller.core.notification.DeviceWatchService
 import com.dwixlabs.remotecontroller.domain.model.AuthorizationState
 import com.dwixlabs.remotecontroller.domain.model.ChargingState
 import com.dwixlabs.remotecontroller.domain.model.ConnectionEventType
 import com.dwixlabs.remotecontroller.domain.model.LocalOperator
 import com.dwixlabs.remotecontroller.domain.model.NetworkConnectivity
+import com.dwixlabs.remotecontroller.domain.model.UserPreferences
 import com.dwixlabs.remotecontroller.domain.model.WebRtcSessionStatus
 import com.dwixlabs.remotecontroller.domain.repository.PreferencesRepository
 import com.dwixlabs.remotecontroller.domain.repository.RemoteSessionRepository
 import android.content.Context
+import android.os.SystemClock
 import android.util.Base64
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
@@ -41,6 +45,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -60,11 +65,20 @@ class BackendSyncCoordinator @Inject constructor(
     private val notificationDao: NotificationDao,
     private val locationDao: LocationDao,
     private val remoteMediaDao: RemoteMediaDao,
+    private val deviceOnlineNotifier: DeviceOnlineNotifier,
     private val json: Json,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val isForeground = MutableStateFlow(false)
+    private val alertsEnabled = MutableStateFlow(false)
     private var started = false
+
+    @Volatile
+    private var latestPrefs = UserPreferences()
+
+    /** deviceId -> waktu PEER_PRESENCE online dari relay; hello berikutnya dianggap "baru saja online". */
+    private val pendingOnline = ConcurrentHashMap<String, Long>()
+    private val lastOnlineNotifiedAt = ConcurrentHashMap<String, Long>()
 
     fun start() {
         if (started) return
@@ -72,18 +86,22 @@ class BackendSyncCoordinator @Inject constructor(
 
         scope.launch {
             preferencesRepository.preferences.collectLatest { prefs ->
+                latestPrefs = prefs
                 webSocketClient.updateMonitoringMode(prefs.monitoringMode)
+                alertsEnabled.value = prefs.deviceOnlineAlertsEnabled
+                syncWatchService(prefs.deviceOnlineAlertsEnabled)
             }
         }
 
         scope.launch {
             combine(
                 isForeground,
+                alertsEnabled,
                 remoteSessionRepository.sessionState,
-            ) { foreground, mediaSession ->
+            ) { foreground, watchInBackground, mediaSession ->
                 val hasActiveMedia = mediaSession.status == WebRtcSessionStatus.CONNECTED ||
                     mediaSession.status == WebRtcSessionStatus.NEGOTIATING
-                foreground || hasActiveMedia
+                foreground || watchInBackground || hasActiveMedia
             }.distinctUntilChanged().collectLatest { shouldConnect ->
                 if (shouldConnect) {
                     webSocketClient.connect()
@@ -126,6 +144,8 @@ class BackendSyncCoordinator @Inject constructor(
 
     fun onAppForegrounded() {
         isForeground.value = true
+        // Service bisa mati (dimatikan sistem/pengguna); saat aplikasi terlihat, boleh dinyalakan lagi.
+        if (alertsEnabled.value) syncWatchService(true)
         scope.launch {
             commandDao.markExpiredCommands(System.currentTimeMillis())
         }
@@ -142,9 +162,32 @@ class BackendSyncCoordinator @Inject constructor(
     }
 
     fun onNetworkRestored() {
-        if (isForeground.value) {
+        if (isForeground.value || alertsEnabled.value) {
             webSocketClient.connect()
         }
+    }
+
+    private fun syncWatchService(enabled: Boolean) {
+        // startForegroundService dari latar belakang bisa ditolak sistem; abaikan, service sticky tetap berjalan.
+        runCatching { if (enabled) DeviceWatchService.start(context) else DeviceWatchService.stop(context) }
+    }
+
+    private fun maybeNotifyOnline(deviceId: String, deviceName: String, authorizationState: String) {
+        val markedAt = pendingOnline.remove(deviceId) ?: return
+        val prefs = latestPrefs
+        if (!prefs.deviceOnlineAlertsEnabled) return
+        if (authorizationState != AuthorizationState.AUTHORIZED.name) return
+        val now = SystemClock.elapsedRealtime()
+        if (now - markedAt > ONLINE_EVENT_WINDOW_MS) return
+        val last = lastOnlineNotifiedAt[deviceId]
+        if (last != null && now - last < ONLINE_NOTIFY_COOLDOWN_MS) return
+        lastOnlineNotifiedAt[deviceId] = now
+        deviceOnlineNotifier.notifyOnline(
+            deviceId = deviceId,
+            deviceName = deviceName,
+            autoOpen = prefs.autoOpenOnDeviceOnline,
+            appInForeground = isForeground.value,
+        )
     }
 
     private suspend fun handleHello(payloadJson: String) {
@@ -194,6 +237,11 @@ class BackendSyncCoordinator @Inject constructor(
                 timestamp = now,
             ),
         )
+        maybeNotifyOnline(
+            deviceId = dto.deviceId,
+            deviceName = name,
+            authorizationState = existing?.authorizationState ?: AuthorizationState.AUTHORIZED.name,
+        )
     }
 
     private suspend fun handlePresence(payloadJson: String) {
@@ -217,6 +265,9 @@ class BackendSyncCoordinator @Inject constructor(
                 }
             }
             // online=true tanpa AGENT_HELLO belum cukup info; hello menyusul dari kamera.
+            // Penanda ini hanya muncul saat kamera BARU tersambung ke relay (bukan saat Controller
+            // sendiri yang tersambung), sehingga notifikasi tidak berulang tiap aplikasi dibuka.
+            if (dto.online) pendingOnline[id] = SystemClock.elapsedRealtime()
         } else if (!dto.online) {
             deviceDao.markAllOffline()
         }
@@ -343,6 +394,8 @@ class BackendSyncCoordinator @Inject constructor(
     }
 
     private companion object {
+        const val ONLINE_EVENT_WINDOW_MS = 15_000L
+        const val ONLINE_NOTIFY_COOLDOWN_MS = 60_000L
         const val MEDIA_DIR = "remote_media"
         const val MAX_MEDIA_PER_ALBUM = 100
     }

@@ -29,6 +29,8 @@ class UserPreferencesDataStore @Inject constructor(
         val MONITORING_MODE = stringPreferencesKey("monitoring_mode")
         val SILENT_STATUS_NOTIFS = booleanPreferencesKey("silent_status_notifs")
         val ATTENTION_ALERTS = booleanPreferencesKey("attention_alerts")
+        val DEVICE_ONLINE_ALERTS = booleanPreferencesKey("device_online_alerts")
+        val AUTO_OPEN_ON_ONLINE = booleanPreferencesKey("auto_open_on_online")
     }
 
     val preferences: Flow<UserPreferences> = context.dwixDataStore.data.map { prefs ->
@@ -45,6 +47,8 @@ class UserPreferencesDataStore @Inject constructor(
             monitoringMode = mode,
             silentStatusNotifications = prefs[Keys.SILENT_STATUS_NOTIFS] ?: true,
             attentionAlertsEnabled = prefs[Keys.ATTENTION_ALERTS] ?: true,
+            deviceOnlineAlertsEnabled = prefs[Keys.DEVICE_ONLINE_ALERTS] ?: true,
+            autoOpenOnDeviceOnline = prefs[Keys.AUTO_OPEN_ON_ONLINE] ?: false,
         )
     }
 
@@ -62,6 +66,14 @@ class UserPreferencesDataStore @Inject constructor(
 
     suspend fun setAttentionAlertsEnabled(enabled: Boolean) {
         context.dwixDataStore.edit { it[Keys.ATTENTION_ALERTS] = enabled }
+    }
+
+    suspend fun setDeviceOnlineAlertsEnabled(enabled: Boolean) {
+        context.dwixDataStore.edit { it[Keys.DEVICE_ONLINE_ALERTS] = enabled }
+    }
+
+    suspend fun setAutoOpenOnDeviceOnline(enabled: Boolean) {
+        context.dwixDataStore.edit { it[Keys.AUTO_OPEN_ON_ONLINE] = enabled }
     }
 
 }

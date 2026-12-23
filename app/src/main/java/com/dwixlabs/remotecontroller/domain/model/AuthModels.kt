@@ -26,6 +26,10 @@ data class UserPreferences(
     val monitoringMode: MonitoringMode = MonitoringMode.BALANCED,
     val silentStatusNotifications: Boolean = true,
     val attentionAlertsEnabled: Boolean = true,
+    /** Notifikasi realtime saat DWIX Camera online; menjaga koneksi relay di latar belakang. */
+    val deviceOnlineAlertsEnabled: Boolean = true,
+    /** Buka aplikasi otomatis saat ada perangkat online (butuh izin tampil di atas aplikasi lain). */
+    val autoOpenOnDeviceOnline: Boolean = false,
 )
 
 /** Tanpa akun: seluruh perangkat milik satu operator lokal yang tetap. */
